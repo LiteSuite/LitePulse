@@ -305,7 +305,7 @@ describe.skipIf(!hasFfmpeg)('the library', () => {
     const { page } = app
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('button', { name: 'Storage' }).click()
-    await page.getByRole('combobox', { name: 'Keep recordings for' }).selectOption('3 days')
+    await page.getByRole('combobox', { name: 'Keep recordings for' }).selectOption('1 day')
     const time = page.getByRole('combobox', { name: 'Keep clips for' })
     await time.selectOption('1 month')
     await page.getByRole('heading', { name: 'Delete 1 clip?' }).waitFor()

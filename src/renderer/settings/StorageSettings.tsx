@@ -104,6 +104,8 @@ export function StorageSettings() {
 /** In days. */
 const TIMES = [
   { value: 0, name: 'No time limit' },
+  { value: 1, name: '1 day' },
+  { value: 2, name: '2 days' },
   { value: 3, name: '3 days' },
   { value: 7, name: '1 week' },
   { value: 14, name: '2 weeks' },
