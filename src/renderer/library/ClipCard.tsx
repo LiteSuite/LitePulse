@@ -40,7 +40,7 @@ export function ClipCard({ video, isSelected, onClick }: VideoItemProps) {
       </div>
       {!isSelecting && (
         <div className={styles.menu}>
-          <DiscordButton video={video} />
+          {video.kind === 'clip' && <DiscordButton video={video} />}
           <VideoMenu video={video} />
         </div>
       )}

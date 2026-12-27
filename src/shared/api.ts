@@ -22,6 +22,8 @@ export interface AppState {
   downloads: Record<GameId, GameDownload>
   /** Finished videos, newest first. */
   videos: Video[]
+  /** The names of the player's own folders. */
+  folders: string[]
   recorder: RecorderStatus
   /** What can't be heard at the moment, or couldn't at the last try. */
   soundProblems: Partial<Record<SoundInput, SoundProblem>>
@@ -74,6 +76,15 @@ export interface Api {
    */
   copyForDiscord(id: string): boolean
   cancelCopy(): void
+  /** Copies the files as they are, to paste them somewhere else on the computer. */
+  copyVideos(ids: string[]): void
+
+  createFolder(name: string): void
+  renameFolder(folder: string, name: string): void
+  /** The videos in it stay. */
+  deleteFolder(folder: string): void
+  /** Puts videos into a folder, or takes them out. */
+  putInFolder(ids: string[], folder: string, isIn: boolean): void
 
   /** Makes a new clip from parts of a video. Returns its ID, or nothing if it was cancelled. */
   saveClip(request: ClipRequest): string | undefined

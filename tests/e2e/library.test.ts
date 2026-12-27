@@ -28,10 +28,10 @@ describe.skipIf(!hasFfmpeg)('the library', () => {
     await app.open()
     const { page } = app
 
-    await clip('Ace').getByRole('button', { name: 'Star' }).click()
-    await page.getByRole('button', { name: 'Starred' }).click()
+    await clip('Ace').getByRole('button', { name: 'Favorite', exact: true }).click()
+    await page.getByRole('button', { name: 'Favorites 1', exact: true }).click()
     await expect.poll(() => page.getByRole('listitem').count()).toBe(1)
-    await page.getByRole('button', { name: 'Starred' }).click()
+    await page.getByRole('button', { name: 'Clips 3', exact: true }).click()
 
     await clip('Double kill').getByRole('button', { name: 'More for' }).click()
     await page.getByRole('button', { name: 'Rename' }).click()
@@ -57,6 +57,89 @@ describe.skipIf(!hasFfmpeg)('the library', () => {
       ['Ace', true],
       ['Ninja defuse', false],
     ])
+  })
+
+  it('sorts clips into folders', async () => {
+    const createdAt = Date.now()
+    await app.addVideos([
+      { title: 'Ace', createdAt },
+      { title: 'Clutch', createdAt: createdAt - HOUR },
+      { title: 'Oops', createdAt: createdAt - 2 * HOUR, starred: true },
+      { title: 'Whole match', kind: 'recording', createdAt: createdAt - 3 * HOUR },
+    ])
+    await app.open()
+    const { page } = app
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const dialog = page.getByRole('dialog')
+    const heading = (name: string) => page.getByRole('heading', { name, exact: true })
+
+    // A new folder, right from a clip.
+    await button('More for Ace').click()
+    await button('Add to folder').click()
+    await dialog.getByRole('textbox', { name: 'New folder' }).fill('Montage')
+    await page.keyboard.press('Enter')
+    await dialog.waitFor({ state: 'detached' })
+    await button('Montage 1').waitFor()
+
+    // Several at once, some of which are in a folder already.
+    await button('Select').click()
+    await button('Select all').click()
+    await button('Add to folder').click()
+    const montage = dialog.getByRole('checkbox', { name: 'Montage' })
+    expect(await montage.evaluate((box: HTMLInputElement) => box.indeterminate)).toBe(true)
+    await montage.click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await button('Montage 3').click()
+    await heading('Montage').waitFor()
+    await clip('Clutch').waitFor()
+    expect((await app.state()).videos.map(({ starred }) => starred)).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ])
+
+    await button('Copy all').click()
+    await page.getByText('Copied 3 clips. Paste with Ctrl+V.').waitFor()
+    const copied = (await copiedFile(app)).split(/\r?\n/).map((file) => basename(file))
+    expect(copied).toEqual(['Ace.mp4', 'Clutch.mp4', 'Oops.mp4'])
+
+    // Out of the folder, but still among the clips.
+    await button('More for Oops').click()
+    await button('Add to folder').click()
+    await montage.click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await button('Montage 2').waitFor()
+    await button('Clips 3').waitFor()
+
+    await button('Rename').first().click()
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('favorites')
+    await page.keyboard.press('Enter')
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Best of')
+    await page.keyboard.press('Enter')
+    await heading('Best of').waitFor()
+    await button('Best of 2').waitFor()
+
+    // Recordings can be in a folder as well.
+    await button('Recordings 1').click()
+    await button('More for Whole match').click()
+    await button('Add to folder').click()
+    await dialog.getByRole('checkbox', { name: 'Best of' }).click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await button('Best of 3').click()
+    await clip('Whole match').waitFor()
+
+    await button('Delete folder').click()
+    await dialog.getByRole('button', { name: 'Delete folder' }).click()
+    await heading('Clips').waitFor()
+    await button('Best of 3').waitFor({ state: 'detached' })
+    expect(await clipNames()).toEqual(['Ace.mp4', 'Clutch.mp4', 'Oops.mp4'])
+
+    // The button next to the title makes an empty one.
+    await button('New folder').click()
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Funny')
+    await page.keyboard.press('Enter')
+    await heading('Funny').waitFor()
   })
 
   it('copies a clip for Discord, and makes it smaller only if it has to be', async () => {
@@ -154,7 +237,7 @@ describe.skipIf(!hasFfmpeg)('the library', () => {
     await page.getByRole('heading', { name: '3 selected' }).waitFor()
 
     await button('Delete').click()
-    await page.getByText("They'll go to the Recycle Bin. 1 of them is starred.").waitFor()
+    await page.getByText("They'll go to the Recycle Bin. 1 of them is in a folder.").waitFor()
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
     expect(await clipNames()).toHaveLength(6)
     await page.keyboard.press('Delete')
@@ -209,9 +292,6 @@ describe.skipIf(!hasFfmpeg)('the library', () => {
     await expectClips('From a friend')
     await filter.selectOption('League of Legends')
     await expectClips('Pentakill', 'Baron steal')
-    await button('Starred').click()
-    await expectClips('Baron steal')
-    await button('Starred').click()
 
     // Only selects what the filter shows, which is over once that game has no clips left.
     await button('Select').click()

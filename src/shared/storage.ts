@@ -1,3 +1,4 @@
+import { isKept } from './folders.ts'
 import type { Video } from './library.ts'
 import type { Settings } from './settings.ts'
 
@@ -23,13 +24,13 @@ export function storageRules(settings: Settings): StorageRules {
 }
 
 /**
- * Picks the videos to delete to get back under the cap, oldest first. Starred
- * videos are never picked, and neither is the one being recorded.
+ * Picks the videos to delete to get back under the cap, oldest first. Videos
+ * in a folder are never picked, and neither is the one being recorded.
  */
 export function planCleanup(videos: Video[], { cap, recordingsFirst }: StorageRules): Video[] {
   const rank = (video: Video) => (recordingsFirst && video.kind === 'recording' ? 0 : 1)
   const candidates = videos
-    .filter((video) => !video.starred && !video.unfinished)
+    .filter((video) => !isKept(video) && !video.unfinished)
     .sort((a, b) => rank(a) - rank(b) || a.createdAt - b.createdAt)
 
   let excess = totalSize(videos) - cap
@@ -40,11 +41,12 @@ export function planCleanup(videos: Video[], { cap, recordingsFirst }: StorageRu
   })
 }
 
-/** Picks the videos that have been kept for long enough. Again, starred ones stay. */
+/** Picks the videos that have been kept for long enough. Again, those in a folder stay. */
 export function findExpired(videos: Video[], { keepDays }: StorageRules, now: number): Video[] {
-  return videos.filter(({ kind, starred, unfinished, createdAt, addedAt = createdAt }) => {
-    const days = keepDays[kind]
-    return days > 0 && !starred && !unfinished && now - addedAt >= days * DAY
+  return videos.filter((video) => {
+    const days = keepDays[video.kind]
+    const age = now - (video.addedAt ?? video.createdAt)
+    return days > 0 && !isKept(video) && !video.unfinished && age >= days * DAY
   })
 }
 

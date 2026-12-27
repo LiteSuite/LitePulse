@@ -47,7 +47,7 @@ async function loadWindowsParts(): Promise<WindowsParts> {
   if (process.platform !== 'win32') {
     const installedGames = { readIcon: async () => undefined, findFolder: () => undefined }
     // Files need Windows, but the tests can see from this which one it would be.
-    const copyFile = (file: string) => clipboard.writeText(file)
+    const copyFile = (files: string[]) => clipboard.writeText(files.join('\n'))
     return { findGames: () => [], idleTime: () => 0, installedGames, copyFile }
   }
   const { loadAudioApi } = await import('./windows/audioApi.ts')

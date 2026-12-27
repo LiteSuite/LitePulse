@@ -17,7 +17,7 @@ If something else is worth keeping, press `F8` to save the last 30 seconds. And 
 
 Copy a clip and paste it straight into Discord. If you'd rather not have Spotify in your videos, you can leave it out.
 
-Old videos make room for new ones, so your drive won't fill up. Just star the ones you want to keep.
+Old videos make room for new ones, so your drive won't fill up. Star your favorites or sort them into folders, and they'll stay.
 
 LitePulse doesn't change anything about how your game plays. There's no account, and nothing gets uploaded.
 

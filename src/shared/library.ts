@@ -33,6 +33,8 @@ export const videoSchema = z.object({
   /** Bytes. */
   size: z.number(),
   starred: z.boolean(),
+  /** The names of the player's folders that it is in. */
+  folders: z.array(z.string()).default([]),
   events: z.array(eventSchema),
   /** Set while recording, so that a recording cut short can be repaired later. */
   unfinished: z.boolean().optional(),

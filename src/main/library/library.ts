@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { endOf } from '../../shared/events.ts'
+import { FAVORITES, FOLDER_NAME_LENGTH, findFolder } from '../../shared/folders.ts'
 import { GAME_IDS, GAMES } from '../../shared/games.ts'
 import { type Video, videoSchema } from '../../shared/library.ts'
 import { findExpired, planCleanup, type StorageRules } from '../../shared/storage.ts'
@@ -16,8 +17,11 @@ const FOLDERS: Record<Video['kind'], string> = {
 }
 const KINDS = ['recording', 'clip'] as const
 const DETAILS_FOLDER = '.litepulse'
+/** The names of the player's folders, among the details of the videos. */
+const FOLDER_LIST = 'folders.json'
 
-type NewVideo = Omit<Video, 'id' | 'size' | 'starred'> & Partial<Pick<Video, 'starred'>>
+type NewVideo = Omit<Video, 'id' | 'size' | 'starred' | 'folders'> &
+  Partial<Pick<Video, 'starred' | 'folders'>>
 
 export interface LibraryOptions {
   folder: string
@@ -30,7 +34,7 @@ export interface LibraryOptions {
 /**
  * The recordings, and clips, kept as ordinary files in one folder.
  *
- * What the app knows about each video, such as its star, sits next to it in a
+ * What the app knows about each video, such as its folders, sits next to it in a
  * hidden folder. There is no database, so the folder can be moved or copied freely.
  * Whenever something is added, the oldest videos make room for it.
  */
@@ -42,6 +46,7 @@ export class Library {
   private readonly videos = new Map<string, Video>()
   /** File names that have been handed out, whether or not the file exists yet. */
   private readonly takenNames = new Set<string>()
+  private folderNames: string[] = []
   private saving: Promise<unknown> = Promise.resolve()
 
   constructor({ folder, ffmpeg, rules, onChange = () => {} }: LibraryOptions) {
@@ -62,10 +67,15 @@ export class Library {
     }
 
     for (const name of await readdir(join(this.folder, DETAILS_FOLDER))) {
-      if (!name.endsWith('.json')) continue
+      if (!name.endsWith('.json') || name === FOLDER_LIST) continue
       const video = await readDetails(join(this.folder, DETAILS_FOLDER, name))
       if (video && existsSync(this.pathOf(video))) this.videos.set(video.id, video)
       else if (video) await this.forget(video.id)
+    }
+    // The videos know their folders too, so a lost list doesn't matter much.
+    const lists = [await this.readFolderList(), ...this.list().map((video) => video.folders)]
+    for (const name of lists.flat()) {
+      if (!findFolder(this.folderNames, name)) this.folderNames.push(name)
     }
     this.onChange()
   }
@@ -88,6 +98,81 @@ export class Library {
   /** Newest first. */
   list(): Video[] {
     return [...this.videos.values()].sort((a, b) => b.createdAt - a.createdAt)
+  }
+
+  /** The names of the player's folders, from A to Z. */
+  get folders(): string[] {
+    return this.folderNames.toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  }
+
+  async createFolder(name: string): Promise<void> {
+    await this.saveFolders([...this.folderNames, this.checkFolderName(name)])
+  }
+
+  async renameFolder(folder: string, name: string): Promise<void> {
+    if (!this.folderNames.includes(folder)) return
+    const next = this.checkFolderName(name, folder)
+    if (next === folder) return
+    // The new one is there before the old one goes, so that no video is without a folder.
+    await this.saveFolders(this.folderNames.map((other) => (other === folder ? next : other)))
+    await this.changeFolders(folder, [next])
+  }
+
+  /** The videos in it stay. */
+  async deleteFolder(folder: string): Promise<void> {
+    await this.saveFolders(this.folderNames.filter((other) => other !== folder))
+    await this.changeFolders(folder, [])
+  }
+
+  /** Puts videos into a folder, or takes them out. */
+  async putInFolder(ids: string[], folder: string, isIn: boolean): Promise<void> {
+    if (folder !== FAVORITES && !this.folderNames.includes(folder)) {
+      throw new Error("This folder doesn't exist anymore")
+    }
+    const changes = ids.map((id) => {
+      if (folder === FAVORITES) return this.update(id, { starred: isIn })
+      const others = this.videos.get(id)?.folders.filter((other) => other !== folder) ?? []
+      return this.update(id, { folders: isIn ? [...others, folder] : others })
+    })
+    await Promise.all(changes)
+  }
+
+  private async changeFolders(folder: string, replacement: string[]): Promise<void> {
+    const inside = this.list().filter((video) => video.folders.includes(folder))
+    const changes = inside.map(({ id, folders }) =>
+      this.update(id, {
+        folders: folders.flatMap((other) => (other === folder ? replacement : other)),
+      }),
+    )
+    await Promise.all(changes)
+  }
+
+  /** A folder may keep its name, or only change how it is written. */
+  private checkFolderName(name: string, current?: string): string {
+    const next = name.trim().slice(0, FOLDER_NAME_LENGTH)
+    if (!next) throw new Error('A folder needs a name')
+    const taken = findFolder(this.folderNames, next)
+    if (taken && taken !== current) throw new Error(`You already have a folder called “${taken}”`)
+    return next
+  }
+
+  private get folderList(): string {
+    return join(this.folder, DETAILS_FOLDER, FOLDER_LIST)
+  }
+
+  private async readFolderList(): Promise<string[]> {
+    try {
+      const names = JSON.parse(await readFile(this.folderList, 'utf8'))
+      return Array.isArray(names) ? names.filter((name) => typeof name === 'string') : []
+    } catch {
+      return []
+    }
+  }
+
+  private saveFolders(names: string[]): Promise<void> {
+    this.folderNames = names
+    this.onChange()
+    return this.write(this.folderList, names)
   }
 
   get(id: string): Video | undefined {
@@ -114,7 +199,7 @@ export class Library {
   }
 
   async add(details: NewVideo): Promise<Video> {
-    const video = { starred: false, ...details, id: randomUUID(), size: 0 }
+    const video = { starred: false, folders: [], ...details, id: randomUUID(), size: 0 }
     video.size = await this.sizeOf(video)
     if (!video.unfinished) await this.savePicture(video)
     await this.save(video)
@@ -217,8 +302,11 @@ export class Library {
   private save(video: Video): Promise<void> {
     this.videos.set(video.id, video)
     this.onChange()
-    const target = join(this.folder, DETAILS_FOLDER, `${video.id}.json`)
-    const text = JSON.stringify(video, null, 2)
+    return this.write(join(this.folder, DETAILS_FOLDER, `${video.id}.json`), video)
+  }
+
+  private write(target: string, content: unknown): Promise<void> {
+    const text = JSON.stringify(content, null, 2)
     // One at a time, so that the last change is also the last one written.
     const save = this.saving.then(() => writeSafely(target, (file) => writeFile(file, text)))
     this.saving = save.catch(() => {})

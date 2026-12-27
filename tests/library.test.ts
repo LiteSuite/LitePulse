@@ -18,6 +18,7 @@ const video = (id: string, changes: Partial<Video> = {}): Video => ({
   duration: 10,
   size: 10,
   starred: false,
+  folders: [],
   events: [],
   ...changes,
 })
@@ -46,9 +47,10 @@ describe('findExpired', () => {
     expect(find(videos, 0, 0)).toEqual([])
   })
 
-  it('leaves starred videos alone, the one being recorded, and files that have just been added', () => {
+  it('leaves videos in a folder alone, the one being recorded, and files that have just been added', () => {
     const videos = [
       old('starred', 50, { starred: true }),
+      old('in a folder', 50, { folders: ['Montage'] }),
       old('recording', 50, { kind: 'recording', unfinished: true }),
       old('added', 50, { addedAt: now - DAY }),
     ]
@@ -169,6 +171,43 @@ describe('Library', () => {
     const details = join(folder, '.litepulse', `${clip.id}.json`)
     await writeFile(details, JSON.stringify({ ...clip, game: 'chess' }))
     expect((await open()).list()).toEqual([{ ...clip, game: undefined }])
+  })
+
+  it('keeps videos in folders, and folders without videos', async () => {
+    const library = await open()
+    const clip = await addClip(library, 1000)
+    await library.createFolder(' Montage ')
+    await library.createFolder('Funny')
+    await library.putInFolder([clip.id], 'Montage', true)
+    await library.putInFolder([clip.id], 'Montage', true)
+    await library.putInFolder([clip.id], 'Favorites', true)
+    await expect(library.createFolder('montage')).rejects.toThrow('already')
+    await expect(library.createFolder('favorites')).rejects.toThrow('already')
+    await library.renameFolder('Montage', 'Best of 2026')
+
+    const again = await open()
+    expect(again.folders).toEqual(['Best of 2026', 'Funny'])
+    expect(again.get(clip.id)).toMatchObject({ starred: true, folders: ['Best of 2026'] })
+    await again.deleteFolder('Best of 2026')
+    expect(again.get(clip.id)).toMatchObject({ starred: true, folders: [] })
+    expect((await open()).folders).toEqual(['Funny'])
+  })
+
+  it('finds the folders again when their list is lost', async () => {
+    const library = await open()
+    const clip = await addClip(library, 1000)
+    await library.createFolder('Montage')
+    await library.putInFolder([clip.id], 'Montage', true)
+    await writeFile(join(folder, '.litepulse', 'folders.json'), '[')
+    expect((await open()).folders).toEqual(['Montage'])
+  })
+
+  it('knows the videos of earlier versions, which had no folders', async () => {
+    const library = await open()
+    const clip = await addClip(library, 1000)
+    const { folders, ...old } = { ...clip, starred: true }
+    await writeFile(join(folder, '.litepulse', `${clip.id}.json`), JSON.stringify(old))
+    expect((await open()).list()).toEqual([{ ...old, folders }])
   })
 
   it('keeps montages from earlier versions among the clips', async () => {

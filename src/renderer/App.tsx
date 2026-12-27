@@ -1,16 +1,20 @@
 import { Activity, useEffect, useState } from 'react'
+import { findFolder } from '../shared/folders.ts'
 import styles from './App.module.css'
 import { showToast } from './components/toasts.tsx'
 import { EditorPage } from './editor/EditorPage.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
-import { type Page, Rail } from './Rail.tsx'
+import { keyOf, type Page, Rail } from './Rail.tsx'
 import { SettingsPage } from './settings/SettingsPage.tsx'
 import { useAppState } from './state.tsx'
 import { Version } from './Version.tsx'
 
 export function App() {
-  const { videos } = useAppState()
-  const [page, setPage] = useState<Page>('clips')
+  const { videos, folders } = useAppState()
+  const [chosenPage, setPage] = useState<Page>('clips')
+  // A folder can be gone, such as after the player chose another place for the videos.
+  const isGone = typeof chosenPage === 'object' && !findFolder(folders, chosenPage.folder)
+  const page = isGone ? 'clips' : chosenPage
   const [openId, setOpenId] = useState<string>()
   const openVideo = videos.find((video) => video.id === openId)
   useEffect(
@@ -36,13 +40,14 @@ export function App() {
       <Activity mode={openVideo ? 'hidden' : 'visible'}>
         <div className={styles.layout}>
           <Rail page={page} onNavigate={setPage} />
-          <main key={page} className={styles.page}>
+          <main key={keyOf(page)} className={styles.page}>
             {page === 'settings' ? (
               <SettingsPage />
             ) : (
               <LibraryPage
-                kind={page}
+                view={page}
                 onOpen={setOpenId}
+                onNavigate={setPage}
                 onChooseGames={() => setPage('settings')}
               />
             )}

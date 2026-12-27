@@ -69,7 +69,7 @@ export interface WindowsParts {
   idleTime: () => number
   installedGames: InstalledGames
   /** Puts a file on the clipboard. The window is the one that does it. */
-  copyFile: (file: string, window: Buffer) => Promise<void>
+  copyFile: (files: string[], window: Buffer) => Promise<void>
   soundDevices?: SoundDevices
   readAppIcon?: ReadAppIcon
   playChime?: () => void
@@ -236,6 +236,7 @@ export class LitePulse {
       settings: this.settings.get(),
       downloads: this.packs.status,
       videos: this.library.list().filter((video) => !video.unfinished),
+      folders: this.library.folders,
       recorder: this.service.status,
       soundProblems,
       highlightsProblem,
@@ -566,6 +567,12 @@ export class LitePulse {
 
       copyForDiscord: (id) => this.copyForDiscord(id),
       cancelCopy: () => this.copying?.abort(),
+      copyVideos: (ids) => this.copyVideos(ids),
+
+      createFolder: (name) => this.library.createFolder(name),
+      renameFolder: (folder, name) => this.library.renameFolder(folder, name),
+      deleteFolder: (folder) => this.library.deleteFolder(folder),
+      putInFolder: (ids, folder, isIn) => this.library.putInFolder(ids, folder, isIn),
 
       saveClip: (request) => this.save((tools) => saveClip(request, tools)),
       cancelSave: () => this.saving?.abort(),
@@ -601,6 +608,20 @@ export class LitePulse {
     }
   }
 
+  private async copyVideos(ids: string[]): Promise<void> {
+    const videos = ids.map((id) => this.library.get(id)).filter((video) => video !== undefined)
+    if (videos.length === 0 || !this.window) return
+    // Otherwise a smaller copy that is still being made would take their place.
+    this.copying?.abort()
+    const files = videos.map((video) => this.library.pathOf(video))
+    try {
+      await this.copyFile(files, this.window.getNativeWindowHandle())
+    } catch (error) {
+      log('Copying videos failed.', error)
+      throw new Error("Couldn't copy the videos. Check the log for details.")
+    }
+  }
+
   /** Copies a video, or a smaller one of it. Returns whether the player can paste it now. */
   private async copyForDiscord(id: string): Promise<boolean> {
     const video = this.library.get(id)
@@ -619,7 +640,7 @@ export class LitePulse {
         signal,
       })
       if (signal.aborted || !this.window) return false
-      await this.copyFile(file, this.window.getNativeWindowHandle())
+      await this.copyFile([file], this.window.getNativeWindowHandle())
       return true
     } catch (error) {
       if (signal.aborted) return false

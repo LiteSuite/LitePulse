@@ -1,29 +1,35 @@
-import { CircleCheck, FolderOpen, Star, Trash2 } from 'lucide-react'
+import { CircleCheck, Copy, FolderOpen, FolderPlus, Pencil, Trash2 } from 'lucide-react'
 import { type MouseEvent, useEffect, useState } from 'react'
+import { FAVORITES, foldersOf } from '../../shared/folders.ts'
 import { GAME_IDS } from '../../shared/games.ts'
 import type { Video } from '../../shared/library.ts'
+import { showToast } from '../components/toasts.tsx'
 import { formatDay, formatSize } from '../format.ts'
-import { call, useAppState } from '../state.tsx'
+import type { LibraryView, Page } from '../Rail.tsx'
+import { call, describeError, useAppState } from '../state.tsx'
 import { ClipCard } from './ClipCard.tsx'
+import { ChooseFolders, deleteFolder, NameFolder } from './folders.tsx'
 import { useGameFilter } from './GameFilter.tsx'
 import styles from './LibraryPage.module.css'
 import { RecordingRow } from './RecordingRow.tsx'
 import { useSelection } from './useSelection.ts'
-import { deleteVideos } from './VideoActions.tsx'
+import { deleteVideos, nameOf } from './VideoActions.tsx'
 
 interface LibraryPageProps {
-  kind: 'clips' | 'recordings'
+  view: LibraryView
   onOpen: (id: string) => void
+  onNavigate: (page: Page) => void
   onChooseGames: () => void
 }
 
-export function LibraryPage({ kind, onOpen, onChooseGames }: LibraryPageProps) {
+export function LibraryPage({ view, onOpen, onNavigate, onChooseGames }: LibraryPageProps) {
   const state = useAppState()
-  const [starredOnly, setStarredOnly] = useState(false)
-  const [gameFilter, ofGame] = useGameFilter(
-    state.videos.filter((video) => `${video.kind}s` === kind),
-  )
-  const videos = ofGame.filter((video) => video.starred || !starredOnly)
+  const folder = typeof view === 'object' ? view.folder : undefined
+  const kind = typeof view === 'object' ? 'videos' : view
+  const isShown = (video: Video) =>
+    folder ? foldersOf(video).includes(folder) : `${video.kind}s` === kind
+  const [gameFilter, videos] = useGameFilter(state.videos.filter(isShown))
+  const [isChoosing, setIsChoosing] = useState(false)
   const hasGames = GAME_IDS.some((id) => state.settings.games[id])
   const Item = kind === 'recordings' ? RecordingRow : ClipCard
   const { isSelecting, chosen, start, stop, chooseAll, toggle } = useSelection(videos)
@@ -54,33 +60,40 @@ export function LibraryPage({ kind, onOpen, onChooseGames }: LibraryPageProps) {
           kind={kind}
           chosen={chosen}
           onChooseAll={chooseAll}
+          onCopy={() => copyVideos(chosen)}
+          onChooseFolders={() => setIsChoosing(true)}
           onDelete={deleteChosen}
           onCancel={stop}
         />
       ) : (
         <header className={styles.header}>
-          <h1>{TITLES[kind]}</h1>
+          <h1>{folder ?? TITLES[view as keyof typeof TITLES]}</h1>
           {gameFilter}
-          <button
-            type="button"
-            className="button plain"
-            aria-pressed={starredOnly}
-            onClick={() => setStarredOnly(!starredOnly)}
-          >
-            <Star size={16} fill={starredOnly ? 'currentColor' : 'none'} />
-            Starred
-          </button>
+          {folder && videos.length > 0 && (
+            <button type="button" className="button plain" onClick={() => copyVideos(videos)}>
+              <Copy size={16} />
+              Copy all
+            </button>
+          )}
           {videos.length > 0 && (
             <button type="button" className="button plain" onClick={start}>
               <CircleCheck size={16} />
               Select
             </button>
           )}
-          <button type="button" className="button plain" onClick={() => call('openFolder')}>
-            <FolderOpen size={16} />
-            Open folder
-          </button>
+          {!folder && (
+            <button type="button" className="button plain" onClick={() => call('openFolder')}>
+              <FolderOpen size={16} />
+              Open in Explorer
+            </button>
+          )}
+          {folder && folder !== FAVORITES && (
+            <FolderButtons folder={folder} isEmpty={videos.length === 0} onNavigate={onNavigate} />
+          )}
         </header>
+      )}
+      {isChoosing && (
+        <ChooseFolders videos={chosen} onClose={() => setIsChoosing(false)} onSave={stop} />
       )}
       {groupByDay(videos).map(([day, ofDay]) => (
         <section key={day} className={styles.day}>
@@ -99,15 +112,11 @@ export function LibraryPage({ kind, onOpen, onChooseGames }: LibraryPageProps) {
       ))}
       {videos.length === 0 && (
         <div className={styles.empty}>
-          <h2>{starredOnly ? `No starred ${kind}` : `No ${kind} yet`}</h2>
+          <h2>{folder ? 'Nothing in here yet' : `No ${kind} yet`}</h2>
           <p className="quiet">
-            {starredOnly
-              ? 'Star the ones you want to keep. They never get deleted to free up space.'
-              : hasGames
-                ? EMPTY[kind]
-                : 'Choose the games you play to get started'}
+            {folder || hasGames ? emptyText(view) : 'Choose the games you play to get started'}
           </p>
-          {!starredOnly && !hasGames && (
+          {!folder && !hasGames && (
             <button type="button" className="button primary" onClick={onChooseGames}>
               Choose games
             </button>
@@ -125,16 +134,70 @@ const EMPTY = {
   recordings: 'Play a match and the full recording shows up here.',
 }
 
-interface SelectionBarProps extends Pick<LibraryPageProps, 'kind'> {
+function emptyText(view: LibraryView): string {
+  if (typeof view === 'string') return EMPTY[view]
+  return view.folder === FAVORITES
+    ? 'Star the ones you love. Videos in a folder are never deleted automatically.'
+    : 'Open the menu of a clip and choose “Add to folder”, or select several at once.'
+}
+
+async function copyVideos(videos: Video[]): Promise<void> {
+  if (videos.length === 0) return
+  const ids = videos.map((video) => video.id)
+  const isCopied = await window.litepulse.call('copyVideos', ids).then(
+    () => true,
+    (error) => showToast(describeError(error)),
+  )
+  if (isCopied) showToast(`Copied ${nameOf(videos)}. Paste with Ctrl+V.`)
+}
+
+interface FolderButtonsProps extends Pick<LibraryPageProps, 'onNavigate'> {
+  folder: string
+  isEmpty: boolean
+}
+
+function FolderButtons({ folder, isEmpty, onNavigate }: FolderButtonsProps) {
+  const [isNaming, setIsNaming] = useState(false)
+  return (
+    <>
+      <button type="button" className="button plain" onClick={() => setIsNaming(true)}>
+        <Pencil size={16} />
+        Rename
+      </button>
+      <button
+        type="button"
+        className="button plain"
+        onClick={async () => {
+          if (await deleteFolder(folder, isEmpty)) onNavigate('clips')
+        }}
+      >
+        <Trash2 size={16} />
+        Delete folder
+      </button>
+      {isNaming && (
+        <NameFolder
+          folder={folder}
+          onClose={() => setIsNaming(false)}
+          onNamed={(name) => onNavigate({ folder: name })}
+        />
+      )}
+    </>
+  )
+}
+
+interface SelectionBarProps {
+  kind: 'clips' | 'recordings' | 'videos'
   chosen: Video[]
   onChooseAll: () => void
+  onCopy: () => void
+  onChooseFolders: () => void
   onDelete: () => void
   onCancel: () => void
 }
 
 /** Takes the place of the header while the player is selecting videos. */
 function SelectionBar(props: SelectionBarProps) {
-  const { kind, chosen, onChooseAll, onDelete, onCancel } = props
+  const { kind, chosen, onChooseAll, onCopy, onChooseFolders, onDelete, onCancel } = props
   const size = chosen.reduce((sum, video) => sum + video.size, 0)
   return (
     <header className={`${styles.header} ${styles.selection}`}>
@@ -143,6 +206,24 @@ function SelectionBar(props: SelectionBarProps) {
       <button type="button" className="button plain" onClick={onChooseAll}>
         <CircleCheck size={16} />
         Select all
+      </button>
+      <button
+        type="button"
+        className="button plain"
+        disabled={chosen.length === 0}
+        onClick={onChooseFolders}
+      >
+        <FolderPlus size={16} />
+        Add to folder
+      </button>
+      <button
+        type="button"
+        className="button plain"
+        disabled={chosen.length === 0}
+        onClick={onCopy}
+      >
+        <Copy size={16} />
+        Copy
       </button>
       <button
         type="button"

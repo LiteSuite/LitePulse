@@ -6,6 +6,13 @@
 
 .header h1 {
   margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header > :not(h1) {
+  flex: none;
 }
 
 /* Stays in view while the player scrolls. */
@@ -32,11 +39,6 @@
 
 .header button:hover {
   color: var(--text);
-}
-
-.header button[aria-pressed="true"] {
-  background: var(--tint);
-  color: var(--accent);
 }
 
 /* Looks like the buttons next to it. */

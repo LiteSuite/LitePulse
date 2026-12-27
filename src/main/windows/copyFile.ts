@@ -9,9 +9,9 @@ const HEADER = 20
 /** Another program can be using the clipboard for a moment. */
 const ATTEMPTS = 10
 
-export type CopyFile = (file: string, window: Buffer) => Promise<void>
+export type CopyFile = (files: string[], window: Buffer) => Promise<void>
 
-/** Creates a function that copies a file the way Explorer does, so it can be pasted anywhere. */
+/** Creates a function that copies files the way Explorer does, so they can be pasted anywhere. */
 export function createFileCopier(): CopyFile {
   const kernel32 = koffi.load('kernel32.dll')
   const user32 = koffi.load('user32.dll')
@@ -24,12 +24,12 @@ export function createFileCopier(): CopyFile {
   const unlock = kernel32.func('bool __stdcall GlobalUnlock(intptr_t memory)')
   const free = kernel32.func('intptr_t __stdcall GlobalFree(intptr_t memory)')
 
-  return async (file, window) => {
+  return async (files, window) => {
     const header = Buffer.alloc(HEADER)
     header.writeUInt32LE(HEADER, 0)
     // The names are in UTF-16, and an empty one ends the list.
     header.writeUInt32LE(1, 16)
-    const data = Buffer.concat([header, Buffer.from(`${file}\0\0`, 'utf16le')])
+    const data = Buffer.concat([header, Buffer.from(`${files.join('\0')}\0\0`, 'utf16le')])
 
     for (let attempt = 1; !openClipboard(window.readBigInt64LE()); attempt++) {
       if (attempt === ATTEMPTS) throw new Error('Another program is using the clipboard')
@@ -45,7 +45,7 @@ export function createFileCopier(): CopyFile {
       // From here on, the memory belongs to Windows.
       if (!setData(FILES, memory)) {
         free(memory)
-        throw new Error("Windows didn't take the file")
+        throw new Error("Windows didn't take the files")
       }
     } finally {
       closeClipboard()

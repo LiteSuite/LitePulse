@@ -1,10 +1,12 @@
-import { Ellipsis, FolderSearch, Pencil, Star, Trash2 } from 'lucide-react'
+import { Ellipsis, FolderPlus, FolderSearch, Pencil, Star, Trash2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
+import { isKept } from '../../shared/folders.ts'
 import type { Video } from '../../shared/library.ts'
 import { confirm } from '../components/confirm.tsx'
 import { showToast } from '../components/toasts.tsx'
 import { count } from '../format.ts'
 import { call } from '../state.tsx'
+import { ChooseFolders } from './folders.tsx'
 import styles from './VideoActions.module.css'
 
 export function StarButton({ video: { id, starred } }: { video: Video }) {
@@ -13,8 +15,8 @@ export function StarButton({ video: { id, starred } }: { video: Video }) {
       type="button"
       className={`button plain icon ${styles.star}`}
       aria-pressed={starred}
-      aria-label="Star"
-      title={starred ? 'Remove star' : 'Star to keep forever'}
+      aria-label="Favorite"
+      title={starred ? 'Remove from Favorites' : 'Add to Favorites'}
       onClick={() => call('updateVideo', id, { starred: !starred })}
     >
       <Star size={16} fill={starred ? 'currentColor' : 'none'} />
@@ -26,6 +28,7 @@ export function VideoMenu({ video }: { video: Video }) {
   const id = useId()
   const menu = useRef<HTMLDivElement>(null)
   const [isRenaming, setIsRenaming] = useState(false)
+  const [isChoosing, setIsChoosing] = useState(false)
   const pick = (action: () => void) => () => {
     menu.current?.hidePopover()
     action()
@@ -43,25 +46,30 @@ export function VideoMenu({ video }: { video: Video }) {
         <Ellipsis size={17} />
       </button>
       <div ref={menu} id={id} popover="auto" className={styles.menu}>
+        <button type="button" onClick={pick(() => setIsChoosing(true))}>
+          <FolderPlus size={15} />
+          Add to folder
+        </button>
         <button type="button" onClick={pick(() => setIsRenaming(true))}>
           <Pencil size={15} />
           Rename
         </button>
         <button type="button" onClick={pick(() => call('revealVideo', video.id))}>
           <FolderSearch size={15} />
-          Show in folder
+          Show in Explorer
         </button>
         <button type="button" onClick={pick(() => deleteVideos([video]))}>
           <Trash2 size={15} />
           Delete
         </button>
       </div>
+      {isChoosing && <ChooseFolders videos={[video]} onClose={() => setIsChoosing(false)} />}
       {isRenaming && <RenameDialog video={video} onClose={() => setIsRenaming(false)} />}
     </>
   )
 }
 
-/** Deletes one or more videos of the same kind, unless the player says no. */
+/** Deletes one or more videos, unless the player says no. */
 export async function deleteVideos(videos: Video[]): Promise<boolean> {
   if (videos.length > 1 && !(await confirm(describeDeletion(videos)))) return false
 
@@ -84,18 +92,20 @@ export async function deleteVideos(videos: Video[]): Promise<boolean> {
 }
 
 function describeDeletion(videos: Video[]) {
-  const starred = videos.filter((video) => video.starred).length
+  const kept = videos.filter(isKept).length
   const text = "They'll go to the Recycle Bin."
   return {
     title: `Delete ${nameOf(videos)}?`,
-    text: starred > 0 ? `${text} ${starred} of them ${starred > 1 ? 'are' : 'is'} starred.` : text,
+    text: kept > 0 ? `${text} ${kept} of them ${kept > 1 ? 'are' : 'is'} in a folder.` : text,
     action: 'Delete',
   }
 }
 
 /** Such as “Ace”, or 3 clips. */
-function nameOf([first, ...others]: Video[]): string {
-  return others.length === 0 ? `“${first.title}”` : count(others.length + 1, first.kind)
+export function nameOf([first, ...others]: Video[]): string {
+  if (others.length === 0) return `“${first.title}”`
+  const isSameKind = others.every((video) => video.kind === first.kind)
+  return count(others.length + 1, isSameKind ? first.kind : 'video')
 }
 
 function RenameDialog({ video, onClose }: { video: Video; onClose: () => void }) {

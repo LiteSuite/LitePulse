@@ -18,6 +18,7 @@
 
 .nav {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -35,6 +36,10 @@
   cursor: pointer;
 }
 
+.nav svg {
+  flex: none;
+}
+
 .nav button:hover {
   color: var(--text);
 }
@@ -46,6 +51,37 @@
 
 .nav button[aria-current] svg {
   color: var(--accent);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0 2px;
+  padding-left: 10px;
+  color: var(--muted);
+}
+
+.heading h2 {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.heading button:not(:hover) {
+  color: var(--muted);
+}
+
+/* Scrolls when there are many. */
+.folders {
+  min-height: 74px;
+  margin-bottom: 16px;
+  overflow-y: auto;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .amount {
@@ -70,7 +106,7 @@
   background: var(--tint-strong);
 }
 
-.starred {
+.kept {
   background: var(--accent);
 }
 

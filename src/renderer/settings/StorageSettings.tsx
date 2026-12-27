@@ -29,7 +29,7 @@ export function StorageSettings() {
       goners.length === 0 ||
       (await confirm({
         title: `Delete ${count(goners.length, 'video')}?`,
-        text: `Your oldest videos will be deleted to free up ${formatSize(totalSize(goners))}. Starred ones are safe.`,
+        text: `Your oldest videos will be deleted to free up ${formatSize(totalSize(goners))}. Those in a folder are safe.`,
         action: 'Delete',
       }))
     if (isSure) await update(change)
@@ -44,7 +44,7 @@ export function StorageSettings() {
       goners.length === 0 ||
       (await confirm({
         title: `Delete ${count(goners.length, name)}?`,
-        text: `${goners.length > 1 ? "They're" : "It's"} older than that and will be deleted right away. Starred ones are safe.`,
+        text: `${goners.length > 1 ? "They're" : "It's"} older than that and will be deleted right away. Those in a folder are safe.`,
         action: 'Delete',
       }))
     if (isSure) await update(change)
@@ -54,7 +54,7 @@ export function StorageSettings() {
     <Group>
       <Row
         title="Storage limit"
-        hint={`About ${count(Math.round(hours), 'hour')} of gameplay. When it's full, your oldest unstarred videos are deleted.`}
+        hint={`About ${count(Math.round(hours), 'hour')} of gameplay. When it's full, your oldest videos are deleted, except those in a folder.`}
       >
         <NumberField
           label="Storage limit"
@@ -71,7 +71,7 @@ export function StorageSettings() {
         value={recordingsFirst}
         onChange={(value) => update({ recordingsFirst: value })}
       />
-      <Row title="Keep clips for" hint="Starred clips are never deleted">
+      <Row title="Keep clips for" hint="Clips in a folder are never deleted">
         <Select
           label="Keep clips for"
           value={keepClipsDays}
@@ -79,7 +79,7 @@ export function StorageSettings() {
           onChange={(days) => changeDays({ keepClipsDays: days }, 'clip')}
         />
       </Row>
-      <Row title="Keep recordings for" hint="Starred recordings are never deleted">
+      <Row title="Keep recordings for" hint="Recordings in a folder are never deleted">
         <Select
           label="Keep recordings for"
           value={keepRecordingsDays}
@@ -87,7 +87,7 @@ export function StorageSettings() {
           onChange={(days) => changeDays({ keepRecordingsDays: days }, 'recording')}
         />
       </Row>
-      <Row title="Folder" hint={<span className={styles.path}>{libraryFolder}</span>}>
+      <Row title="Save videos in" hint={<span className={styles.path}>{libraryFolder}</span>}>
         <button
           type="button"
           className="button"
