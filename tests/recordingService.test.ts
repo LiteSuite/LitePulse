@@ -259,7 +259,7 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     await service.shutDown()
   })
 
-  it.concurrent('only starts over for a new size without the sides, once the player is back', async () => {
+  it.concurrent('follows a new size without the sides, once the player is back', async () => {
     const { world, settings, service, reach } = await watch('sides', () => match)
     settings.games.valorant = { ...DEFAULT_GAME_SETTINGS.valorant, cropSides: true }
     world.running = resized(701, SIZE)
@@ -276,6 +276,22 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     expect(world.starts).toBe(1)
 
     world.running = resized(701, OTHER_SIZE)
+    await vi.waitFor(() => expect(world.starts).toBe(2), { timeout: 15_000 })
+    await reach('recording')
+    await sleep(2000)
+    await service.shutDown()
+    // It's still the same recording.
+    expect(world.results).toHaveLength(1)
+    expect(world.problems).toEqual([])
+  })
+
+  it.concurrent('starts over when a game gets its real size right after its launch', async () => {
+    const { world, settings, service } = await watch('launching', () => match)
+    settings.games.valorant = { ...DEFAULT_GAME_SETTINGS.valorant, cropSides: true }
+    world.running = resized(702, OTHER_SIZE)
+    await vi.waitFor(() => expect(service.status.state).toBe('recording'), { timeout: 15_000 })
+    world.running = resized(702, SIZE)
+    await vi.waitFor(() => expect(world.results).toHaveLength(1), { timeout: 15_000 })
     await vi.waitFor(() => expect(world.starts).toBe(2), { timeout: 15_000 })
     await service.shutDown()
   })
@@ -379,13 +395,53 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     expect(world.problems).toEqual([])
   })
 
-  it.concurrent('starts over when the game opens another window', async () => {
-    const { world, service, reach } = await watch('window', () => match)
+  it.concurrent('makes one recording of a game, even if its window goes away', async () => {
+    const { world, settings, service, library, reach } = await watch('window', () => match)
+    // This is not about whether the player is there.
+    settings.games.valorant = { ...DEFAULT_GAME_SETTINGS.valorant, pauseWhenIdle: false }
     world.running = game(300, 1)
     await reach('recording')
+    await sleep(3000)
+    world.running = { ...game(300), window: undefined }
+    await reach('paused')
+    await sleep(3000)
+    expect(world.results).toEqual([])
+    // It comes back as another one.
     world.running = game(300, 2)
-    await vi.waitFor(() => expect(world.starts).toBe(2), { timeout: 15_000 })
     await reach('recording')
+    await sleep(3000)
+    world.running = undefined
+    await reach('waiting')
+    expect(world.results).toHaveLength(1)
+    expect(world.problems).toEqual([])
+    expect(await readdir(join(library.folder, 'Recordings'))).toHaveLength(1)
+    expect(library.list().filter(({ kind }) => kind === 'recording')).toHaveLength(1)
+    await service.shutDown()
+  })
+
+  it.concurrent('makes one recording of a game, even if the picture stops', async () => {
+    const { world, service, library, reach } = await watch('picture', () => match)
+    world.running = game(301)
+    await reach('recording')
+    // Later than what counts as a failure.
+    await sleep(11_000)
+    // biome-ignore lint/complexity/useLiteralKeys: All of these are private.
+    const recording = service['current']?.recording
+    // biome-ignore lint/complexity/useLiteralKeys: See above.
+    recording?.['recorder']['process'].kill('SIGKILL')
+    await vi.waitFor(() => expect(recording?.files).toHaveLength(2), { timeout: 15_000 })
+    await reach('recording')
+    await sleep(4000)
+    world.running = undefined
+    await reach('waiting')
+    expect(world.results).toHaveLength(1)
+    expect(world.results[0].duration).toBeGreaterThan(13)
+    expect(world.problems).toEqual([])
+    const [full, ...others] = library.list().filter(({ kind }) => kind === 'recording')
+    expect(others).toEqual([])
+    const { duration } = await ffmpeg.probe(library.pathOf(full))
+    expect(duration).toBeCloseTo(world.results[0].duration, 0)
+    expect(world.greetings).toBe(1)
     await service.shutDown()
   })
 

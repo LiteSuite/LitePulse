@@ -12,7 +12,7 @@ import type { Segment, Video } from '../../shared/library.ts'
 import type { GameSettings, Settings } from '../../shared/settings.ts'
 import { now as clock } from '../clock.ts'
 import type { CaptureSource } from '../ffmpeg/capture.ts'
-import { copyPart, joinFiles } from '../ffmpeg/edit.ts'
+import { copyPart, joinFiles, repair } from '../ffmpeg/edit.ts'
 import type { Encoder } from '../ffmpeg/encoders.ts'
 import type { Ffmpeg } from '../ffmpeg/ffmpeg.ts'
 import type { Scaler } from '../ffmpeg/scalers.ts'
@@ -67,6 +67,8 @@ interface Part {
   start: number
   /** Left out while it is being recorded. */
   end: number | undefined
+  /** Whether FFmpeg was cut off, so that the end of the file may be broken. */
+  isBroken?: boolean
   /** Where the player has left. What comes later isn't kept. */
   keptUntil?: number
 }
@@ -94,13 +96,12 @@ export class LiveRecording {
   private finishing: Promise<RecordingResult> | undefined
   /** Pausing and going on take a moment, and only one of them can happen at a time. */
   private changing: Promise<unknown> = Promise.resolve()
-  private readonly whenEnded = Promise.withResolvers<RecordingEnd>()
   private readonly parts: Part[] = []
   private isStopped = false
   private isComplete = true
   /** When the recording began, by the clock of `now()`. Known for certain after the first part. */
   private beganAt: number | undefined
-  private readonly source: CaptureSource
+  private source: CaptureSource
   private recorder!: Recorder
   private video!: Video
 
@@ -117,12 +118,12 @@ export class LiveRecording {
     this.detector = tools.pack.createDetector()
   }
 
-  /** Resolves when the recorder stops, whether it was told to or not. A pause doesn't count. */
+  /** Resolves when the recorder stops, whether it was told to or not. After a pause there is a new one. */
   get ended(): Promise<RecordingEnd> {
-    return this.whenEnded.promise
+    return this.recorder.ended
   }
 
-  /** Whether nothing is recorded because the player is away. */
+  /** Whether nothing is recorded, because the player is away or the game can't be seen. */
   get isPaused(): boolean {
     return this.isStopped
   }
@@ -175,21 +176,40 @@ export class LiveRecording {
     return this.finishing
   }
 
-  /** @param leftAt When the player has left, in milliseconds since 1970. */
-  pause(leftAt: number): Promise<void> {
+  /**
+   * @param leftAt When the player has left, in milliseconds since 1970. Without it, everything
+   * so far is kept.
+   */
+  pause(leftAt?: number): Promise<void> {
     return this.change(async () => {
+      if (this.isStopped || this.finishing) return
       this.isStopped = true
       this.tools.onChange()
       const { part } = this
-      await this.closePart(part)
+      try {
+        await this.closePart(part)
+      } catch (error) {
+        if (this.parts.length === 1) throw error
+        // The game was gone again before there was anything to see.
+        this.parts.pop()
+        await rm(join(this.tools.library.folder, part.file), { force: true })
+        return
+      }
+      if (leftAt === undefined) return
       const left = (leftAt - this.startedAt) / 1000 + AFTER_LEAVING
       part.keptUntil = Math.min(Math.max(left, part.start + 1), part.end ?? left)
     })
   }
 
-  /** Goes on after a pause. If that fails, the recording can still be finished. */
-  resume(sound: SoundSource | undefined): Promise<void> {
+  /**
+   * Goes on after a pause. If that fails, it can be tried again.
+   *
+   * @param source Where the game is now. Its picture has to have the same size as before.
+   */
+  resume(sound: SoundSource | undefined, source = this.source): Promise<void> {
     return this.change(async () => {
+      if (!this.isStopped || this.finishing) return
+      this.source = source
       await this.record(sound)
       this.isStopped = false
       this.tools.onChange()
@@ -237,9 +257,6 @@ export class LiveRecording {
       await rm(path, { force: true })
       throw error
     }
-    this.recorder.ended.then((end) => {
-      if (!this.isStopped) this.whenEnded.resolve(end)
-    })
   }
 
   private async closePart(part: Part): Promise<void> {
@@ -248,6 +265,7 @@ export class LiveRecording {
     this.beganAt ??= this.recorder.startedAt
     const { isComplete } = await this.recorder.ended
     this.isComplete &&= isComplete
+    part.isBroken = !isComplete
     const { duration } = await ffmpeg.probe(join(library.folder, part.file))
     part.end = part.start + duration
   }
@@ -414,7 +432,8 @@ export class LiveRecording {
   private async leaveOutPauses(): Promise<boolean> {
     const { ffmpeg, library, onProblem } = this.tools
     const { parts, video, events } = this
-    if (parts.every((part) => part.keptUntil === undefined)) return false
+    if (parts.length === 1 && parts[0].keptUntil === undefined) return false
+    for (const part of parts) if (part.isBroken) await this.mend(part)
     const kept = parts.map((part) => ({ start: part.start, end: keptEnd(part) }))
     const files = parts.map(({ file }, i) => ({
       path: join(library.folder, file),
@@ -436,6 +455,17 @@ export class LiveRecording {
         })
       }
       return false
+    }
+  }
+
+  private async mend(part: Part): Promise<void> {
+    const { ffmpeg, library, log } = this.tools
+    const path = join(library.folder, part.file)
+    try {
+      await repair(ffmpeg, path)
+      part.end = part.start + (await ffmpeg.probe(path)).duration
+    } catch (error) {
+      log?.(`Couldn't mend ${part.file}. ${error}`)
     }
   }
 

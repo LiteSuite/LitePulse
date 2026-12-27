@@ -132,9 +132,15 @@ export function joinFiles(
     ...['inpoint 0', `outpoint ${seconds(length)}`],
   ])
   const input = ['-f', 'concat', '-safe', '0', '-protocol_whitelist', 'file,pipe', '-i', 'pipe:0']
-  return writeSafely(target, (file) =>
-    ffmpeg.run([...input, '-map', '0', '-c', 'copy', file], { input: list.join('\n') }),
-  )
+  return writeSafely(target, async (file) => {
+    await ffmpeg.run([...input, '-map', '0', '-c', 'copy', file], { input: list.join('\n') })
+    // FFmpeg stops at a broken picture, and doesn't count that as a failure.
+    const { duration } = await ffmpeg.probe(file)
+    const expected = files.reduce((sum, { length }) => sum + length, 0)
+    if (duration < expected - files.length) {
+      throw new Error(`Only ${duration.toFixed(1)} of ${expected.toFixed(1)} s could be joined.`)
+    }
+  })
 }
 
 /** Saves one frame of a video as a small picture. */
@@ -147,10 +153,13 @@ export function savePicture(ffmpeg: Ffmpeg, source: string, time: number, target
   )
 }
 
-/** Rebuilds the index of a recording that was cut short, for example by a power cut. */
+/** Mends a recording that was cut short, for example by a power cut. The last picture can be broken. */
 export function repair(ffmpeg: Ffmpeg, file: string) {
   return writeSafely(file, (repaired) =>
-    ffmpeg.run(['-i', file, '-map', '0', '-c', 'copy', '-movflags', '+faststart', repaired]),
+    ffmpeg.run([
+      ...['-fflags', '+discardcorrupt', '-i', file, '-map', '0', '-c', 'copy'],
+      ...['-movflags', '+faststart', repaired],
+    ]),
   )
 }
 

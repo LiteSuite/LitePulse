@@ -55,8 +55,13 @@ const FREE_SPACE = 2 * GIGABYTE
 /** A recording that ends by itself this soon counts as a failure. In milliseconds. */
 const EARLY_END = 10_000
 
+/** How often to try to go on with a recording before a new one is worth a try. */
+const RESUME_ATTEMPTS = 3
+/** While a game changes its mode, its window can be hidden briefly. */
+const MISSED_LOOKS = 2
+
 /**
- * For how many looks a window has to have a new size before the recording starts over. When the
+ * For how many looks a window has to have a new size before the recording follows it. When the
  * player comes back to the game from another window, it can take a moment to get its size back.
  */
 const RESIZED_LOOKS = 3
@@ -84,7 +89,13 @@ export class RecordingService {
   private current:
     | {
         recording: LiveRecording
+        processId: number
         window: GameWindow
+        source: CaptureSource
+        /** When the recorder was started last, in milliseconds since 1970. */
+        startedAt: number
+        /** How often going on has failed in a row. */
+        failures: number
         isCropped: boolean
         /** When the player last did something in the game, in milliseconds since 1970. */
         activeAt: number
@@ -184,6 +195,7 @@ export class RecordingService {
       this.options.onStatus()
     }
     if (this.current && this.hasEnded(this.current, running)) this.finish()
+    if (this.current && running) await this.followWindow(this.current, running)
     if (this.current && running) await this.followPlayer(this.current, running)
     if (this.current && Date.now() >= this.storageCheckAt) await this.checkStorage()
     if (!this.current && running?.window && !running.window.isMinimized) {
@@ -199,22 +211,92 @@ export class RecordingService {
   }
 
   /**
-   * Whether the recorded window is gone, or the player has removed the game. While a game
-   * changes its mode, its window can be hidden briefly.
+   * Whether the game is closed, or the player has removed it. As long as it's open, all of it is
+   * one recording. Only a game that gets its real size right after its launch starts over.
    */
   private hasEnded(current: NonNullable<typeof this.current>, running?: RunningGame): boolean {
     if (!this.options.settings().games[current.recording.game]) return true
-    const window = running?.window
+    if (running?.processId !== current.processId) return true
+    const { window } = running
     const isThere = window?.handle === current.window.handle
     current.misses = isThere ? 0 : current.misses + 1
-    // The sides are cut off by the size from the start, so a new one needs a new recording. But
-    // a game can also have another size for as long as the player is in another window.
+    // A game can also have another size for as long as the player is in another window.
     const { width, height } = current.window.size
     const hasSize = window?.size.width === width && window.size.height === height
-    const isResized = isThere && window?.isActive && !window.isMinimized && !hasSize
+    const isResized = window?.isActive && !window.isMinimized && !hasSize
     current.resized = isResized ? current.resized + 1 : 0
-    if (current.isCropped && current.resized >= RESIZED_LOOKS) return true
-    return !running || current.misses >= 2
+    const isNew = Date.now() - current.recording.startedAt < EARLY_END
+    return isNew && (current.isCropped || !isThere) && current.resized >= RESIZED_LOOKS
+  }
+
+  /**
+   * Pauses the recording while the game has no window, and finds the new one afterwards. It also
+   * does that for a new size if the sides are cut off, because that goes by the size.
+   */
+  private async followWindow(
+    current: NonNullable<typeof this.current>,
+    { window }: RunningGame,
+  ): Promise<void> {
+    const { recording } = current
+    const isGone = current.misses >= MISSED_LOOKS
+    const isResized = current.resized >= RESIZED_LOOKS
+    if (!isGone && !(isResized && current.isCropped)) return
+    if (!recording.isPaused) {
+      await this.pause(current, isGone ? 'its window is gone' : 'its window has a new size')
+    }
+    if (!window || window.isMinimized) return
+    const { width, height } = current.window.size
+    const hasSize = window.size.width === width && window.size.height === height
+    if (!hasSize && !isResized) return
+
+    const { chooseSource, settings } = this.options
+    const { method } = current.source
+    // All parts have to be made in the same way, and their pictures have to be as large.
+    const source = chooseSource(
+      window,
+      {
+        ...settings(),
+        cropSides: current.isCropped,
+        ...(method !== 'input' && { captureMethod: method }),
+      },
+      this.launch.failures,
+    )
+    const { capture } = current.source
+    const size = 'whole' in current.source ? { capture, whole: current.source.whole } : { capture }
+    current.source = { ...source, ...size }
+    current.window = window
+    current.misses = 0
+    current.resized = 0
+  }
+
+  private async pause(current: NonNullable<typeof this.current>, reason: string): Promise<void> {
+    const { log } = await this.options.tools()
+    log?.(`Paused ${GAMES[current.recording.game].name}, because ${reason}`)
+    try {
+      await current.recording.pause()
+    } catch (error) {
+      log?.(`Pausing failed. ${error}`)
+      if (this.current === current) this.finish()
+    }
+  }
+
+  /** What is recorded can end before the game does, such as when it changes its mode. */
+  private watchEnd(current: NonNullable<typeof this.current>): void {
+    const { launch } = this
+    current.startedAt = Date.now()
+    current.recording.ended.then(async ({ wasStopped, log }) => {
+      if (this.current !== current || wasStopped) return
+      const isEarly = Date.now() - current.startedAt < EARLY_END
+      current.failures = isEarly ? current.failures + 1 : 0
+      const isFirst = Date.now() - current.recording.startedAt < EARLY_END
+      if (isFirst || current.failures >= RESUME_ATTEMPTS) {
+        this.finish()
+        this.countFailure(launch, log)
+        return
+      }
+      await this.pause(current, 'there is no picture')
+      this.look()
+    })
   }
 
   /** Pauses the recording while the player is away, and goes on when they are back. */
@@ -233,13 +315,16 @@ export class RecordingService {
     const isAway = pauseWhenIdle && Date.now() - activeAt >= idleAfter * 1000
     if (isAway && !recording.isPaused) return recording.pause(activeAt)
     if (isAway || !recording.isPaused || !window || window.isMinimized) return
-    // The game may not have its size back yet, see `hasEnded`.
+    // The game may not have its size back yet, see `RESIZED_LOOKS`.
     if (current.isCropped && current.resized > 0) return
+    if (window.handle !== current.window.handle || this.current !== current) return
 
     const { launch } = this
     try {
-      await recording.resume(chooseSound(processId))
+      await recording.resume(chooseSound(processId), current.source)
+      this.watchEnd(current)
     } catch (error) {
+      if (this.current !== current || ++current.failures < RESUME_ATTEMPTS) return
       this.finish()
       this.countFailure(launch, error)
     }
@@ -263,34 +348,29 @@ export class RecordingService {
         return
       }
       found.log?.(`Recording ${GAMES[game].name}, ${window.size.width}x${window.size.height}`)
-      const recording = await LiveRecording.start(
-        game,
-        chooseSource(window, { ...settings, cropSides: rules.cropSides }, launch.failures),
-        {
-          ...found,
-          // By the third attempt the graphics card may be to blame.
-          ...(launch.failures >= 2 && { scaler: 'cpu', encoder: SOFTWARE_ENCODER }),
-          pack,
-          settings,
-          sound: chooseSound(processId),
-          rules: () => this.options.settings().games[game] ?? rules,
-          onChange: onStatus,
-          onClipSaved,
-          onBlind: (error) => onBlind(game, error),
-          onProblem,
-        },
-      )
-      const activeAt = Date.now()
-      const counts = { misses: 0, resized: 0 }
-      this.current = { recording, window, isCropped: rules.cropSides, activeAt, ...counts }
+      const { cropSides: isCropped } = rules
+      const source = chooseSource(window, { ...settings, cropSides: isCropped }, launch.failures)
+      const recording = await LiveRecording.start(game, source, {
+        ...found,
+        // By the third attempt the graphics card may be to blame.
+        ...(launch.failures >= 2 && { scaler: 'cpu', encoder: SOFTWARE_ENCODER }),
+        pack,
+        settings,
+        sound: chooseSound(processId),
+        rules: () => this.options.settings().games[game] ?? rules,
+        onChange: onStatus,
+        onClipSaved,
+        onBlind: (error) => onBlind(game, error),
+        onProblem,
+      })
+      const now = Date.now()
+      const counts = { failures: 0, misses: 0, resized: 0 }
+      const times = { startedAt: now, activeAt: now }
+      this.current = { recording, processId, window, source, isCropped, ...times, ...counts }
       this.problem = undefined
       if (!launch.hasStarted) onStarted(game, window)
       launch.hasStarted = true
-      recording.ended.then(({ log }) => {
-        if (this.current?.recording !== recording) return
-        this.finish()
-        if (Date.now() - recording.startedAt < EARLY_END) this.countFailure(launch, log)
-      })
+      this.watchEnd(this.current)
       if (launch.isStopped) this.finish()
     } catch (error) {
       this.countFailure(launch, error)
