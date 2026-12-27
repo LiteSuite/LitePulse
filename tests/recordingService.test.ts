@@ -108,6 +108,16 @@ describe('leaving out the sides', () => {
     }
   })
 
+  it('stays within what graphics cards can encode', () => {
+    const size = { width: 5120, height: 1440 }
+    for (const method of ['window', 'screen'] as const) {
+      const all = { maxHeight: 1440, cropSides: false } as const
+      expect(choose(method, size, size, all)).toEqual([0, 4096, 1152])
+      expect(choose(method, size, size, { maxHeight: 1440 })).toEqual([1280, 2560, 1440])
+      expect(choose(method, size, size, { cropSides: false })).toEqual([0, 3840, 1080])
+    }
+  })
+
   it('gives the game as much space as with the sides', () => {
     const bitrate = (cropSides: boolean) => {
       const screen = { x: 0, y: 0, output: 0, ...wide }

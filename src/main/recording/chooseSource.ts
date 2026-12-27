@@ -34,10 +34,12 @@ export function chooseSource(
   // The middle of the screen is only that of the game if the game is on all of it.
   const isFull = size.width === screen.width && size.height === screen.height
   const sides = settings.cropSides && (method === 'window' || isFull) ? sidesOf(size) : 0
-  const sizes = ({ width, height }: Size) => ({
-    whole: captureSize({ width, height }, settings.maxHeight),
-    capture: captureSize({ width: width - 2 * sides, height }, settings.maxHeight),
-  })
+  const sizes = ({ width, height }: Size) => {
+    const capture = captureSize({ width: width - 2 * sides, height }, settings.maxHeight)
+    // Nobody has to encode the sides that are cut off, so they can be as wide as they like.
+    const uncut = captureSize({ width, height }, settings.maxHeight, Number.POSITIVE_INFINITY)
+    return { whole: sides > 0 ? uncut : capture, capture }
+  }
   return method === 'window'
     ? { method, handle, sides, ...sizes(size) }
     : { method, output: screen.output, screen, sides, ...sizes(screen) }

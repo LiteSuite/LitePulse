@@ -267,7 +267,11 @@ export class LiveRecording {
       })
     } catch (error) {
       await this.recorder?.stop()
-      this.findEvents(() => this.detector.flush())
+      try {
+        this.detector.flush()
+      } catch {
+        // It may not have seen anything yet, which says nothing about the game.
+      }
       for (const file of this.files)
         await rm(join(this.tools.library.folder, file), { force: true })
       throw error

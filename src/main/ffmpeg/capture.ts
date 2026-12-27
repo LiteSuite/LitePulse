@@ -40,10 +40,13 @@ export interface CaptureOptions {
 export const AUDIO_RATE = 48_000
 export const AUDIO_CHANNELS = 2
 
+/** Graphics cards can't encode anything wider. Then the processor would have to do it. */
+const MAX_WIDTH = 4096
+
 /** The size to record a screen at, given the largest height the player wants. */
-export function captureSize(screen: Size, maxHeight: number): Size {
-  const height = Math.min(screen.height, maxHeight)
-  return { width: even((screen.width * height) / screen.height), height: even(height) }
+export function captureSize({ width, height }: Size, maxHeight: number, maxWidth = MAX_WIDTH) {
+  const scale = Math.min(1, maxHeight / height, maxWidth / width)
+  return { width: even(width * scale), height: even(height * scale) }
 }
 
 /** How much there is left and right of a 16:9 picture in the middle, in pixels each. */

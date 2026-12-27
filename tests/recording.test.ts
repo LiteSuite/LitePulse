@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { now } from '../src/main/clock.ts'
 import type { CaptureSource } from '../src/main/ffmpeg/capture.ts'
 import { copyPart, joinParts } from '../src/main/ffmpeg/edit.ts'
@@ -141,6 +141,20 @@ describe.skipIf(!hasFfmpeg)('recording with FFmpeg', () => {
       expect(info).toMatchObject({ width: 1280, height: 720, hasAudio: true })
       expect(Math.abs(info.duration - video.duration)).toBeLessThan(0.2)
     }
+  })
+
+  it.concurrent("doesn't blame the game when a recording can't start", async () => {
+    const all = await tools('failure', () => {})
+    const flush = vi.fn(() => {
+      throw new Error('There are no results')
+    })
+    const pack = { ...valorant, createDetector: () => ({ look: () => [], flush }) }
+    const missing = { ...match, args: ['-i', join(folder, 'missing.mp4')] }
+    const start = LiveRecording.start('valorant', missing, { ...all, pack })
+    await expect(start).rejects.toThrow('missing.mp4')
+    expect(flush).toHaveBeenCalledOnce()
+    expect(all.problems).toEqual([])
+    expect(all.library.list()).toEqual([])
   })
 
   it.concurrent('keeps only the clips when full recordings are not wanted', async () => {
