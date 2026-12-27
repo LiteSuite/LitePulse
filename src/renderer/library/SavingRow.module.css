@@ -1,0 +1,19 @@
+/* Has the same columns as a recording, and its buttons' space at the end. */
+.row {
+  display: grid;
+  grid-template-columns: 144px 1fr 190px;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 92px 10px 10px;
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.row progress::-webkit-progress-value {
+  border-radius: 3px;
+  transition: width 0.4s ease-out;
+}

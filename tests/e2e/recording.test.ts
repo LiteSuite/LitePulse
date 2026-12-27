@@ -172,9 +172,34 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     await recorder().getByText("Paused while you're away").waitFor()
     await openGame()
     await recorder().getByRole('button', { name: 'Clip last 30s' }).waitFor()
+
+    // Until the recording is ready, its place shows how far that is.
+    await app.page.getByRole('button', { name: 'Recordings' }).click()
+    await app.page.getByRole('heading', { name: 'No recordings yet' }).waitFor()
+    const seen = await app.page.evaluateHandle(() => {
+      const seen: Array<{ rows: number; buttons: number; progress: number }> = []
+      const look = () => {
+        const bar = document.querySelector<HTMLProgressElement>('main li progress')
+        if (!bar) return
+        const rows = document.querySelectorAll('main li').length
+        const buttons = document.querySelectorAll('main li button').length
+        seen.push({ rows, buttons, progress: bar.value })
+      }
+      new MutationObserver(look).observe(document, {
+        ...{ subtree: true, childList: true, attributes: true },
+      })
+      return seen
+    })
     await closeGame()
     await recorder().getByText('Waiting for a game').waitFor()
-    const { videos } = await app.state()
+    await app.page.getByRole('main').getByRole('listitem').getByRole('button').first().waitFor()
+    const looks = await seen.jsonValue()
+    expect(looks.length).toBeGreaterThan(0)
+    for (const { rows, buttons } of looks) expect([rows, buttons]).toEqual([1, 0])
+    const progress = looks.map((look) => look.progress)
+    expect(progress).toEqual(progress.toSorted((a, b) => a - b))
+    const { videos, saving } = await app.state()
+    expect(saving).toEqual([])
     expect(videos.filter((video) => video.kind === 'recording')).toHaveLength(1)
   })
 

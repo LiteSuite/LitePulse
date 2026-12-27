@@ -126,6 +126,7 @@ export function joinFiles(
   ffmpeg: Ffmpeg,
   files: Array<{ path: string; length: number }>,
   target: string,
+  onProgress?: (seconds: number) => void,
 ) {
   const list = files.flatMap(({ path, length }) => [
     `file 'file:${path.replaceAll("'", "'\\''")}'`,
@@ -133,7 +134,10 @@ export function joinFiles(
   ])
   const input = ['-f', 'concat', '-safe', '0', '-protocol_whitelist', 'file,pipe', '-i', 'pipe:0']
   return writeSafely(target, async (file) => {
-    await ffmpeg.run([...input, '-map', '0', '-c', 'copy', file], { input: list.join('\n') })
+    await ffmpeg.run([...input, '-map', '0', '-c', 'copy', file], {
+      input: list.join('\n'),
+      onProgress,
+    })
     // FFmpeg stops at a broken picture, and doesn't count that as a failure.
     const { duration } = await ffmpeg.probe(file)
     const expected = files.reduce((sum, { length }) => sum + length, 0)

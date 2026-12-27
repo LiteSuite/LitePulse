@@ -78,10 +78,15 @@ const AFTER_LEAVING = 5
 /** A shorter recording in which nothing happened is not worth keeping. */
 const MIN_LENGTH = 20
 
+/** How far a recording is saved after each step, from 0 to 1. Joining its parts takes the longest. */
+const SAVED = { closed: 0.1, clips: 0.4, joined: 0.9 }
+
 /** A recording in progress. It spots events, and cuts clips while the file still grows. */
 export class LiveRecording {
   readonly game: GameId
   events: GameEvent[] = []
+  /** How much of it has been saved after its end, from 0 to 1. */
+  progress = 0
 
   private readonly tools: RecordingTools
   private readonly detector: EventDetector
@@ -158,6 +163,19 @@ export class LiveRecording {
 
   get clipCount(): number {
     return this.clips.length
+  }
+
+  /** How much of it there is without the time that isn't kept, in seconds. */
+  get duration(): number {
+    const lengthOf = (part: Part) =>
+      (part.end === undefined ? part.start + this.recorder.time : keptEnd(part)) - part.start
+    return this.parts.reduce((sum, part) => sum + lengthOf(part), 0)
+  }
+
+  /** Whether the full recording goes into the library, and not only its clips. */
+  get isKept(): boolean {
+    const isWorthKeeping = this.duration >= MIN_LENGTH || this.events.length > 0
+    return isWorthKeeping && (this.tools.rules().keepRecording || this.hasLostClips)
   }
 
   /** Makes a clip of what just happened. Returns its length, because there may be less of it. */
@@ -405,21 +423,21 @@ export class LiveRecording {
   }
 
   private async end(): Promise<RecordingResult> {
-    const { library, rules } = this.tools
+    const { library } = this.tools
     if (!this.isStopped) await this.closePart(this.part)
     const { end = 0 } = this.part
     // The game may have gone on for a moment without the recorder.
     this.findEvents(() => this.detector.flush().filter(({ time }) => time <= end))
     await library.update(this.video.id, { events: this.firstEvents })
+    this.advance(SAVED.closed)
     this.cutReadyClips(Number.POSITIVE_INFINITY, end)
     await this.cutting
+    this.advance(SAVED.clips)
 
-    const duration = this.parts.reduce((sum, part) => sum + keptEnd(part) - part.start, 0)
-    const isWorthKeeping = duration >= MIN_LENGTH || this.events.length > 0
-    const isWanted = rules().keepRecording || this.hasLostClips
-    const isKept = isWorthKeeping && isWanted
+    const { duration, isKept } = this
     if (isKept) {
-      const isJoined = await this.leaveOutPauses()
+      const isJoined = await this.leaveOutPauses(duration)
+      this.advance(SAVED.joined)
       await library.finish(this.video.id, { needsRepair: !isJoined && !this.isComplete })
     } else {
       await this.deleteOtherFiles()
@@ -428,8 +446,13 @@ export class LiveRecording {
     return { game: this.game, duration, clips: this.clipCount, isKept }
   }
 
+  private advance(progress: number): void {
+    this.progress = progress
+    this.tools.onChange()
+  }
+
   /** Makes one file of all parts. Returns whether that was necessary, and worked. */
-  private async leaveOutPauses(): Promise<boolean> {
+  private async leaveOutPauses(duration: number): Promise<boolean> {
     const { ffmpeg, library, onProblem } = this.tools
     const { parts, video, events } = this
     if (parts.length === 1 && parts[0].keptUntil === undefined) return false
@@ -440,7 +463,10 @@ export class LiveRecording {
       length: kept[i].end - kept[i].start,
     }))
     try {
-      await joinFiles(ffmpeg, files, library.pathOf(video))
+      await joinFiles(ffmpeg, files, library.pathOf(video), (seconds) => {
+        const done = Math.min(1, seconds / duration)
+        this.advance(SAVED.clips + done * (SAVED.joined - SAVED.clips))
+      })
       await library.update(video.id, { events: eventsInParts(events, kept) })
       await this.deleteOtherFiles()
       return true

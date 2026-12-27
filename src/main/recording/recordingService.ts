@@ -105,7 +105,8 @@ export class RecordingService {
         resized: number
       }
     | undefined
-  private readonly saving = new Set<Promise<void>>()
+  /** The recordings that have ended, until they are safely in the library. */
+  private readonly saving = new Map<LiveRecording, Promise<void>>()
   private storageCheckAt = 0
   private problem: string | undefined
 
@@ -130,7 +131,7 @@ export class RecordingService {
     for (const timer of this.timers) clearInterval(timer)
     await this.looking
     this.finish()
-    await Promise.all(this.saving)
+    await Promise.all(this.saving.values())
   }
 
   stopRecording(): void {
@@ -162,6 +163,11 @@ export class RecordingService {
     if (launch.game && this.isStarting) return { state: 'starting', game: launch.game, problem }
     if (launch.game && launch.isStopped) return { state: 'stopped', game: launch.game, problem }
     return { state: this.saving.size > 0 ? 'saving' : 'waiting', problem }
+  }
+
+  /** The recordings that are being saved. */
+  get unsaved(): LiveRecording[] {
+    return [...this.saving.keys()]
   }
 
   isOpen(game: GameId): boolean {
@@ -397,10 +403,10 @@ export class RecordingService {
       .then(this.options.onFinished)
       .catch((error) => this.warn("Couldn't save your last recording", error))
       .finally(() => {
-        this.saving.delete(saving)
+        this.saving.delete(recording)
         this.options.onStatus()
       })
-    this.saving.add(saving)
+    this.saving.set(recording, saving)
     this.options.onStatus()
   }
 

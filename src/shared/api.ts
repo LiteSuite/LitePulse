@@ -10,6 +10,11 @@ import type {
   UpdateStatus,
 } from './status.ts'
 
+export interface SavingVideo extends Video {
+  /** From 0 to 1. */
+  progress: number
+}
+
 /** Everything the window shows. It is sent again whenever something changes. */
 export interface AppState {
   version: string
@@ -22,6 +27,8 @@ export interface AppState {
   downloads: Record<GameId, GameDownload>
   /** Finished videos, newest first. */
   videos: Video[]
+  /** Recordings that have ended but aren't ready yet, newest first. */
+  saving: SavingVideo[]
   /** The names of the player's own folders. */
   folders: string[]
   recorder: RecorderStatus

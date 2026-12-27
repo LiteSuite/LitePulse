@@ -14,7 +14,7 @@ const FILTERS: Array<{ value: Filter; name: string }> = [
 const gameOf = (video: Video): Filter => video.game ?? 'other'
 
 /** Returns a menu to choose a game, unless there is only one, and the videos of that game. */
-export function useGameFilter(videos: Video[]) {
+export function useGameFilter<Item extends Video>(videos: Item[]) {
   const [game, setGame] = useState<Filter>('all')
   const games = FILTERS.filter(({ value }) => videos.some((video) => gameOf(video) === value))
   const canFilter = games.length > 1

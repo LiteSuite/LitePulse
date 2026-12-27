@@ -16,7 +16,7 @@ import {
   shell,
 } from 'electron'
 import icon from '../../resources/icon.png?asset'
-import type { ApiHandlers, AppState, Messages } from '../shared/api.ts'
+import type { ApiHandlers, AppState, Messages, SavingVideo } from '../shared/api.ts'
 import { GAME_IDS, GAMES, type GameId } from '../shared/games.ts'
 import type { Video } from '../shared/library.ts'
 import { DEFAULT_GAME_SETTINGS, type Settings, settingsSchema } from '../shared/settings.ts'
@@ -236,6 +236,7 @@ export class LitePulse {
       settings: this.settings.get(),
       downloads: this.packs.status,
       videos: this.library.list().filter((video) => !video.unfinished),
+      saving: this.unsaved,
       folders: this.library.folders,
       recorder: this.service.status,
       soundProblems,
@@ -248,6 +249,14 @@ export class LitePulse {
         isHardware: encoder !== SOFTWARE_ENCODER,
       },
     }
+  }
+
+  private get unsaved(): SavingVideo[] {
+    return this.service.unsaved.flatMap(({ videoId, isKept, duration, events, progress }) => {
+      const video = this.library.get(videoId)
+      // It is ready slightly before the recorder is done with it.
+      return video?.unfinished && isKept ? [{ ...video, duration, events, progress }] : []
+    })
   }
 
   /** Shows the latest state. Changes that follow each other quickly are sent together. */

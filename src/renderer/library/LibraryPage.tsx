@@ -1,5 +1,6 @@
 import { CircleCheck, Copy, FolderOpen, FolderPlus, Pencil, Trash2 } from 'lucide-react'
 import { type MouseEvent, useEffect, useState } from 'react'
+import type { SavingVideo } from '../../shared/api.ts'
 import { FAVORITES, foldersOf } from '../../shared/folders.ts'
 import { GAME_IDS } from '../../shared/games.ts'
 import type { Video } from '../../shared/library.ts'
@@ -12,6 +13,7 @@ import { ChooseFolders, deleteFolder, NameFolder } from './folders.tsx'
 import { useGameFilter } from './GameFilter.tsx'
 import styles from './LibraryPage.module.css'
 import { RecordingRow } from './RecordingRow.tsx'
+import { SavingRow } from './SavingRow.tsx'
 import { useSelection } from './useSelection.ts'
 import { deleteVideos, nameOf } from './VideoActions.tsx'
 
@@ -28,7 +30,13 @@ export function LibraryPage({ view, onOpen, onNavigate, onChooseGames }: Library
   const kind = typeof view === 'object' ? 'videos' : view
   const isShown = (video: Video) =>
     folder ? foldersOf(video).includes(folder) : `${video.kind}s` === kind
-  const [gameFilter, videos] = useGameFilter(state.videos.filter(isShown))
+  // Those that aren't ready can only be looked at.
+  const saving = kind === 'recordings' ? state.saving : []
+  const [gameFilter, all] = useGameFilter<Video | SavingVideo>([
+    ...saving,
+    ...state.videos.filter(isShown),
+  ])
+  const videos = all.filter((video) => !video.unfinished)
   const [isChoosing, setIsChoosing] = useState(false)
   const hasGames = GAME_IDS.some((id) => state.settings.games[id])
   const Item = kind === 'recordings' ? RecordingRow : ClipCard
@@ -95,22 +103,26 @@ export function LibraryPage({ view, onOpen, onNavigate, onChooseGames }: Library
       {isChoosing && (
         <ChooseFolders videos={chosen} onClose={() => setIsChoosing(false)} onSave={stop} />
       )}
-      {groupByDay(videos).map(([day, ofDay]) => (
+      {groupByDay(all).map(([day, ofDay]) => (
         <section key={day} className={styles.day}>
           <h3>{day}</h3>
           <ul className={kind === 'recordings' ? styles.rows : styles.grid}>
-            {ofDay.map((video) => (
-              <Item
-                key={video.id}
-                video={video}
-                isSelected={isSelecting ? chosen.includes(video) : undefined}
-                onClick={(event) => onClick(event, video.id)}
-              />
-            ))}
+            {ofDay.map((video) =>
+              'progress' in video ? (
+                <SavingRow key={video.id} video={video} />
+              ) : (
+                <Item
+                  key={video.id}
+                  video={video}
+                  isSelected={isSelecting ? chosen.includes(video) : undefined}
+                  onClick={(event) => onClick(event, video.id)}
+                />
+              ),
+            )}
           </ul>
         </section>
       ))}
-      {videos.length === 0 && (
+      {all.length === 0 && (
         <div className={styles.empty}>
           <h2>{folder ? 'Nothing in here yet' : `No ${kind} yet`}</h2>
           <p className="quiet">
@@ -241,8 +253,8 @@ function SelectionBar(props: SelectionBarProps) {
   )
 }
 
-function groupByDay(videos: Video[]): Array<[string, Video[]]> {
-  const days = new Map<string, Video[]>()
+function groupByDay<Item extends Video>(videos: Item[]): Array<[string, Item[]]> {
+  const days = new Map<string, Item[]>()
   for (const video of videos) {
     const day = formatDay(video.createdAt)
     days.set(day, [...(days.get(day) ?? []), video])
