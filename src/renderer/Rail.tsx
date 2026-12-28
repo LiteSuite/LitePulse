@@ -1,6 +1,6 @@
 import { Clapperboard, Film, Folder, type LucideIcon, Plus, Settings2, Star } from 'lucide-react'
 import { useState } from 'react'
-import logo from '../../resources/icon.svg'
+import logo from '../../resources/icon-small.svg'
 import { FAVORITES, foldersOf, isKept } from '../shared/folders.ts'
 import type { Video } from '../shared/library.ts'
 import { GIGABYTE, totalSize } from '../shared/storage.ts'
