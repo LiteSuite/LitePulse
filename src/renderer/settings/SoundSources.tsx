@@ -30,6 +30,7 @@ export function SoundSources() {
       <SwitchRow
         icon={<ProgramIcon drawn={Gamepad2} />}
         title="Game"
+        keywords="sound"
         value={recordGameSound}
         onChange={(recordGameSound) => update({ recordGameSound })}
       />
@@ -43,12 +44,13 @@ export function SoundSources() {
             />
           }
           title={name}
+          keywords="sound app"
           value={!leftOutApps.includes(id)}
           onChange={(isHeard) => change(id, isHeard)}
         />
       ))}
       {apps.length === 0 && (
-        <Row title="Other apps" hint="They show up here once they play sound">
+        <Row title="Other apps" keywords="sound" hint="They show up here once they play sound">
           {null}
         </Row>
       )}

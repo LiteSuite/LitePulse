@@ -43,7 +43,7 @@ You need Windows 10 or 11.
 
 1. Download `LitePulse-Setup` from the [latest release](https://github.com/LiteSuite/LitePulse/releases/latest).
 2. Run it. Windows doesn't know LitePulse yet, so it may show a warning. Click **More info**, then **Run anyway**.
-3. Add your games under **Settings > Games**, and go play.
+3. Add your games in the **Games** tab, and go play.
 
 LitePulse starts with Windows and stays out of the way until you play. You'll find your videos in `Videos\LitePulse`.
 

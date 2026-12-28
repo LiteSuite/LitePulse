@@ -43,7 +43,7 @@ it.skipIf(!process.env.CI)('shows the icons of installed games', async () => {
   await copyFile(picture, join(LEAGUE_FILES, 'league_of_legends.live.ico'))
 
   await app.open()
-  await app.page.getByRole('button', { name: 'Settings' }).click()
+  await app.page.getByRole('button', { name: 'Games', exact: true }).click()
   const icons = app.page.locator('img[src^="media://icon/"]')
   const areThere = (images: Element[]) =>
     images.map((image) => (image as HTMLImageElement).naturalWidth > 0)

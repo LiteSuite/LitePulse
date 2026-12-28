@@ -12,7 +12,11 @@ export function VideoSettings() {
   return (
     <>
       <Group title="Video">
-        <Row title="Quality" hint={`About ${formatSize(bytesPerHour(settings))} per hour`}>
+        <Row
+          title="Quality"
+          keywords="bitrate file size"
+          hint={`About ${formatSize(bytesPerHour(settings))} per hour`}
+        >
           <Select
             label="Quality"
             value={settings.quality}
@@ -24,7 +28,7 @@ export function VideoSettings() {
             onChange={(quality) => update({ quality })}
           />
         </Row>
-        <Row title="Max resolution">
+        <Row title="Max resolution" keywords="720p 1080p 1440p 2160p 4K">
           <Select
             label="Max resolution"
             value={settings.maxHeight}
@@ -37,7 +41,7 @@ export function VideoSettings() {
             onChange={(maxHeight) => update({ maxHeight })}
           />
         </Row>
-        <Row title="Frame rate">
+        <Row title="Frame rate" keywords="fps frames per second">
           <Select
             label="Frame rate"
             value={settings.fps}
@@ -51,6 +55,7 @@ export function VideoSettings() {
         </Row>
         <Row
           title="Capture"
+          keywords="black choppy screen window monitor display method"
           hint={
             settings.captureMethod === 'screen'
               ? 'Also records anything on top of the game'
@@ -71,6 +76,7 @@ export function VideoSettings() {
         {encoder && (
           <Row
             title="Encoder"
+            keywords="GPU CPU graphics card hardware NVIDIA NVENC AMD Intel"
             hint={
               encoder.isHardware
                 ? 'Runs on your graphics card, so games stay smooth'
@@ -84,12 +90,14 @@ export function VideoSettings() {
       <Group title="Audio">
         <SwitchRow
           title="Computer audio"
+          keywords="sound desktop system music apps sources"
           hint="Your game, voice chat and other apps"
           value={settings.recordSound}
           onChange={(recordSound) => update({ recordSound })}
         />
         <SwitchRow
           title="Microphone"
+          keywords="mic voice sound input"
           hint={microphone?.message}
           action={
             microphone?.isBlocked && (

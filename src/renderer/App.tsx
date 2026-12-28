@@ -3,6 +3,7 @@ import { findFolder } from '../shared/folders.ts'
 import styles from './App.module.css'
 import { showToast } from './components/toasts.tsx'
 import { EditorPage } from './editor/EditorPage.tsx'
+import { GamesPage } from './games/GamesPage.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { keyOf, type Page, Rail } from './Rail.tsx'
 import { SettingsPage } from './settings/SettingsPage.tsx'
@@ -13,7 +14,8 @@ export function App() {
   const { videos, folders } = useAppState()
   const [chosenPage, setPage] = useState<Page>('clips')
   // A folder can be gone, such as after the player chose another place for the videos.
-  const isGone = typeof chosenPage === 'object' && !findFolder(folders, chosenPage.folder)
+  const folder = typeof chosenPage === 'object' && 'folder' in chosenPage && chosenPage.folder
+  const isGone = folder && !findFolder(folders, folder)
   const page = isGone ? 'clips' : chosenPage
   const [openId, setOpenId] = useState<string>()
   const openVideo = videos.find((video) => video.id === openId)
@@ -42,14 +44,13 @@ export function App() {
           <Rail page={page} onNavigate={setPage} />
           <main key={keyOf(page)} className={styles.page}>
             {page === 'settings' ? (
-              <SettingsPage />
+              <SettingsPage onOpenGames={() => setPage('games')} />
+            ) : page === 'games' ? (
+              <GamesPage onNavigate={setPage} />
+            ) : typeof page === 'object' && 'game' in page ? (
+              <GamesPage game={page.game} onNavigate={setPage} />
             ) : (
-              <LibraryPage
-                view={page}
-                onOpen={setOpenId}
-                onNavigate={setPage}
-                onChooseGames={() => setPage('settings')}
-              />
+              <LibraryPage view={page} onOpen={setOpenId} onNavigate={setPage} />
             )}
           </main>
           <Version />

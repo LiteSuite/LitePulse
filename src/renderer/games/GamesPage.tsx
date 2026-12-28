@@ -1,23 +1,37 @@
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { GAME_IDS, GAMES, type GameId } from '../../shared/games.ts'
 import { GameIcon } from '../components/GameIcon.tsx'
+import { SearchField } from '../components/SearchField.tsx'
 import { formatDaysAgo, formatSize } from '../format.ts'
+import type { Page } from '../Rail.tsx'
+import { Description, Group, Row } from '../settings/fields.tsx'
 import { call, useAppState } from '../state.tsx'
-import { Description, Group, Row } from './fields.tsx'
 import { GameSettings } from './GameSettings.tsx'
 import styles from './GamesPage.module.css'
 
 /** How long ago a game can be played to count as recently played. In milliseconds. */
 const RECENT = 30 * 24 * 60 * 60_000
 
+interface GamesPageProps {
+  /** The game whose settings are open. */
+  game?: GameId
+  onNavigate: (page: Page) => void
+}
+
 /** All games that LitePulse supports. A downloaded one opens its settings. */
-export function GamesPage() {
-  const { settings } = useAppState()
-  const [open, setOpen] = useState<GameId>()
-  const own = open && settings.games[open]
-  if (!open || !own) return <GameList onOpen={setOpen} />
-  return <GameSettings game={open} settings={own} onClose={() => setOpen(undefined)} />
+export function GamesPage({ game, onNavigate }: GamesPageProps) {
+  const { games } = useAppState().settings
+  const own = game && games[game]
+  return (
+    <div className={styles.page}>
+      {own ? (
+        <GameSettings game={game} settings={own} onClose={() => onNavigate('games')} />
+      ) : (
+        <GameList onOpen={(game) => onNavigate({ game })} />
+      )}
+    </div>
+  )
 }
 
 function GameList({ onOpen }: { onOpen: (game: GameId) => void }) {
@@ -44,16 +58,8 @@ function GameList({ onOpen }: { onOpen: (game: GameId) => void }) {
   }
   return (
     <>
-      <label className={styles.search}>
-        <Search size={16} />
-        <input
-          type="search"
-          aria-label="Search games"
-          placeholder="Search games"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-      </label>
+      <h1>Games</h1>
+      <SearchField label="Search games" value={search} onChange={setSearch} />
       {downloaded.length === 0 && (
         <p className={styles.note}>Download the games you want LitePulse to record</p>
       )}

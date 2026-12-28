@@ -162,3 +162,22 @@
 .hotkey:hover {
   background: var(--tint);
 }
+
+/* Below the first group that a search has found, there may be some that are hidden. */
+.results > .group {
+  margin: 0 0 24px;
+}
+
+/* Those in which it has found nothing. */
+.results > .group:not(:has(.row)) {
+  display: none;
+}
+
+.results > .nothing {
+  margin: 7px 16px;
+  color: var(--muted);
+}
+
+.results:has(.row) > .nothing > span {
+  display: none;
+}

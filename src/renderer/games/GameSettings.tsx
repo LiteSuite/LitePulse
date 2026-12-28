@@ -5,8 +5,8 @@ import type { AutoClipRules, GameSettings as Settings } from '../../shared/setti
 import { confirm } from '../components/confirm.tsx'
 import { GameIcon } from '../components/GameIcon.tsx'
 import { count } from '../format.ts'
+import { Group, NumberField, Row, SwitchRow, Toggle, Toggles } from '../settings/fields.tsx'
 import { call, useAppState, useUpdateSettings } from '../state.tsx'
-import { Group, NumberField, Row, SwitchRow, Toggle, Toggles } from './fields.tsx'
 import styles from './GameSettings.module.css'
 
 interface GameSettingsProps {
@@ -50,7 +50,7 @@ export function GameSettings({ game, settings, onClose }: GameSettingsProps) {
           <ArrowLeft size={17} />
         </button>
         <GameIcon game={game} />
-        <h2>{name}</h2>
+        <h1>{name}</h1>
       </header>
       {hint && <p className={styles.hint}>{hint}</p>}
       <Group title="Recording">

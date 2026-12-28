@@ -26,12 +26,12 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
   afterEach(() => app.remove())
 
   const recorder = () => app.page.getByRole('region', { name: 'Recorder' })
-  const openGames = () => app.page.getByRole('button', { name: 'Settings' }).click()
+  const openGames = () => app.page.getByRole('button', { name: 'Games', exact: true }).click()
   const files = () => readdir(app.gamesFolder).catch(() => [])
   /** Everything that the page says about the games, line by line. */
   const list = async () => {
-    const text = await app.page.getByRole('region', { name: 'Games', exact: true }).innerText()
-    return text.split('\n').filter((line) => line && !/KB$/.test(line))
+    const text = await app.page.getByRole('main').innerText()
+    return text.split('\n').filter((line) => line && line !== 'Games' && !/KB$/.test(line))
   }
 
   it('are none at first, and the player downloads them', async () => {
@@ -49,6 +49,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       ...['VALORANT', FINDS, 'Download'],
     ])
     expect(await files()).toEqual([])
+    expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe('Games')
     // A game that isn't installed has a drawn icon instead of a broken picture.
     const hasIcons = () => [...document.images].every((image) => image.naturalWidth > 0)
     await expect.poll(() => page.evaluate(hasIcons)).toBe(true)
@@ -121,6 +122,31 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
     const downloaded = ['Downloaded', ...league('today'), ...valorant]
     const more = ['More games', ...AIMLABS, ...COUNTER_STRIKE, ...TARKOV, ...MINECRAFT, ...TFT]
     await expect.poll(list).toEqual([...downloaded, ...more])
+  })
+
+  it('have a tab of their own, which leads back from the settings of a game', async () => {
+    app = await TestApp.create()
+    await app.open()
+    const { page } = app
+    const title = () => page.getByRole('heading', { level: 1 }).textContent()
+    const tab = page.getByRole('button', { name: 'Games', exact: true })
+    await tab.click()
+    await page.getByRole('button', { name: /^VALORANT/ }).click()
+    await page.getByLabel('Keep full recordings').waitFor()
+    expect(await title()).toBe('VALORANT')
+    expect(await tab.getAttribute('aria-current')).toBe('page')
+    await tab.click()
+    await page.getByRole('searchbox', { name: 'Search games' }).waitFor()
+    expect(await title()).toBe('Games')
+
+    await page.getByRole('button', { name: 'Settings' }).click()
+    const pages = page.getByRole('navigation', { name: 'Settings' }).getByRole('button')
+    expect(await pages.allTextContents()).toEqual([
+      'General',
+      'Video & audio',
+      'Storage',
+      'Hotkeys',
+    ])
   })
 
   it('can have black bars cut off, but only on a wide screen', async () => {

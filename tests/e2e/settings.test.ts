@@ -24,7 +24,12 @@ describe.skipIf(!hasFfmpeg)('the settings', () => {
   afterEach(() => app.remove())
 
   const field = (name: string) => app.page.getByRole('textbox', { name })
-  const openGame = () => app.page.getByRole('button', { name: /^VALORANT/ }).click()
+  const openGame = async () => {
+    await app.page.getByRole('button', { name: 'Games', exact: true }).click()
+    await app.page.getByRole('button', { name: /^VALORANT/ }).click()
+  }
+  const search = () => app.page.getByRole('searchbox', { name: 'Search settings' })
+  const results = () => app.page.getByRole('region', { name: 'Search results' })
   const openPage = (name: string) =>
     app.page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name }).click()
   const forecast = (clips: string) =>
@@ -32,7 +37,6 @@ describe.skipIf(!hasFfmpeg)('the settings', () => {
 
   it('shows at once what the rules for clips would do, and remembers them', async () => {
     const { page } = app
-    // The games come first, without having to look for them.
     await openGame()
     await forecast('2 clips')
     await field('Kills in a row').fill('3')
@@ -49,9 +53,112 @@ describe.skipIf(!hasFfmpeg)('the settings', () => {
 
     await app.close()
     await app.open()
-    await app.page.getByRole('button', { name: 'Settings' }).click()
     await openGame()
     expect(await field('Kills in a row').inputValue()).toBe('5')
+  })
+
+  it('can be searched and changed right there, whatever section they are in', async () => {
+    const { page } = app
+    for (const [text, role, name] of [
+      ['mic', 'checkbox', 'Microphone'],
+      ['FPS', 'combobox', 'Frame rate'],
+      ['startup', 'checkbox', 'Start with Windows'],
+      ['dark mode', 'combobox', 'Theme'],
+      ['hot key', 'button', 'Clip hotkey'],
+      ['disk space', 'textbox', 'Storage limit'],
+      ['black', 'combobox', 'Capture'],
+      ['counterstrike', 'button', 'Open games'],
+    ] as const) {
+      await search().fill(text)
+      await results().getByRole(role, { name, exact: true }).waitFor()
+    }
+
+    await search().fill('mic')
+    await expect.poll(() => results().getByRole('checkbox').count()).toBe(1)
+    expect(await results().getByRole('heading').allTextContents()).toEqual(['Audio'])
+    await results().getByRole('checkbox', { name: 'Microphone' }).click()
+    await expect.poll(async () => (await app.savedSettings()).recordMicrophone).toBe(true)
+
+    // What a setting says can change with it, but it stays where it is.
+    await search().fill('black')
+    await results().getByRole('combobox', { name: 'Capture' }).selectOption('Whole screen')
+    await results().getByText('Also records anything on top of the game').waitFor()
+
+    await search().fill('valorant')
+    await results().getByRole('button', { name: 'Open games' }).click()
+    await page.getByRole('searchbox', { name: 'Search games' }).waitFor()
+  })
+
+  it('are all found by their titles, and belong to one', async () => {
+    const { page } = app
+    /** All fields in a part of the page, each with the title of its setting. */
+    const fields = (part: string) =>
+      page
+        .getByRole('region', { name: part, exact: true })
+        .locator('input, select, button')
+        .evaluateAll((all) =>
+          all.map((it) => {
+            const name = it.ariaLabel ?? it.textContent
+            const row = it.closest('label:has(p)') ?? it.parentElement?.closest('div')
+            return { name, title: it.ariaLabel ?? row?.querySelector('p')?.textContent?.trim() }
+          }),
+        )
+    const found: string[] = []
+    for (const section of ['General', 'Video & audio', 'Storage', 'Hotkeys']) {
+      await openPage(section)
+      await page.getByRole('region', { name: section, exact: true }).waitFor()
+      for (const field of await fields(section)) {
+        await search().fill(field.title ?? '')
+        await expect.poll(() => fields('Search results')).toContainEqual(field)
+        found.push(field.title ?? '')
+      }
+      // Whatever isn't in a row can't be searched, and would still be there.
+      await search().fill('chess')
+      await results().getByText('No settings found').waitFor()
+      expect(await fields('Search results')).toEqual([])
+    }
+    expect(found).toEqual(expect.arrayContaining(['Log', 'Save videos in', 'Play a sound']))
+    expect(found.length).toBeGreaterThan(20)
+  })
+
+  it('go back to the same section after a search', async () => {
+    const { page } = app
+    await openPage('Storage')
+    const storage = page.getByRole('region', { name: 'Storage', exact: true })
+    const isBack = async () => {
+      await results().waitFor({ state: 'detached' })
+      await storage.getByRole('textbox', { name: 'Storage limit' }).waitFor()
+      expect(await search().inputValue()).toBe('')
+    }
+
+    await search().fill('chess')
+    await results().getByRole('status').getByText('No settings found').waitFor()
+    await search().press('Escape')
+    await isBack()
+
+    // Also from one of the results, and with the keyboard alone.
+    await page.keyboard.type('mic')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
+    await isBack()
+    await expect.poll(() => search().evaluate((it) => it === document.activeElement)).toBe(true)
+
+    // The button at the end of the field.
+    await search().fill('mic')
+    await results().waitFor()
+    const { width, height } = (await search().boundingBox()) ?? { width: 0, height: 0 }
+    await search().click({ position: { x: width - 8, y: height / 2 } })
+    await isBack()
+
+    // While a key is being set, Escape only ends that.
+    await search().fill('hotkey')
+    const hotkey = results().getByRole('button', { name: 'Clip hotkey' })
+    await hotkey.click()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => hotkey.textContent()).toBe('F8')
+    await openPage('General')
+    await page.getByRole('region', { name: 'General' }).waitFor()
+    expect(await search().inputValue()).toBe('')
   })
 
   it('takes a new key for clips by pressing it', async () => {

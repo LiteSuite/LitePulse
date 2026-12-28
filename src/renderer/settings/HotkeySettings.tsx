@@ -10,6 +10,7 @@ export function HotkeySettings() {
     <Group>
       <Row
         title="Clip hotkey"
+        keywords="key shortcut keybind"
         hint={takenHotkeys.includes('clip') ? TAKEN : 'Works while you play'}
       >
         <HotkeyField
@@ -18,7 +19,11 @@ export function HotkeySettings() {
           onChange={(clipHotkey) => update({ clipHotkey })}
         />
       </Row>
-      <Row title="Clip length" hint="Counts back from when you press it">
+      <Row
+        title="Clip length"
+        keywords="seconds duration time"
+        hint="Counts back from when you press it"
+      >
         <NumberField
           label="Clip length"
           unit="s"
@@ -30,6 +35,7 @@ export function HotkeySettings() {
       </Row>
       <Row
         title="Desktop hotkey"
+        keywords="key shortcut keybind"
         hint={
           takenHotkeys.includes('desktop')
             ? TAKEN
@@ -44,6 +50,7 @@ export function HotkeySettings() {
       </Row>
       <SwitchRow
         title="Play a sound"
+        keywords="audio noise notification"
         hint="When you save a clip"
         value={settings.playSounds}
         onChange={(playSounds) => update({ playSounds })}

@@ -1,7 +1,17 @@
-import { Clapperboard, Film, Folder, type LucideIcon, Plus, Settings2, Star } from 'lucide-react'
+import {
+  Clapperboard,
+  Film,
+  Folder,
+  Gamepad2,
+  type LucideIcon,
+  Plus,
+  Settings2,
+  Star,
+} from 'lucide-react'
 import { useState } from 'react'
 import logo from '../../resources/icon-small.svg'
 import { FAVORITES, foldersOf, isKept } from '../shared/folders.ts'
+import type { GameId } from '../shared/games.ts'
 import type { Video } from '../shared/library.ts'
 import { GIGABYTE, totalSize } from '../shared/storage.ts'
 import { formatSize } from './format.ts'
@@ -11,7 +21,7 @@ import { Recorder } from './Recorder.tsx'
 import { useAppState } from './state.tsx'
 
 export type LibraryView = 'clips' | 'recordings' | { folder: string }
-export type Page = LibraryView | 'settings'
+export type Page = LibraryView | 'games' | { game: GameId } | 'settings'
 
 interface NavItem {
   page: Page
@@ -32,6 +42,7 @@ export function Rail({ page, onNavigate }: RailProps) {
   const items: NavItem[] = [
     { page: 'clips', label: 'Clips', icon: Clapperboard, amount: amountOf('clip') },
     { page: 'recordings', label: 'Recordings', icon: Film, amount: amountOf('recording') },
+    { page: 'games', label: 'Games', icon: Gamepad2 },
     { page: 'settings', label: 'Settings', icon: Settings2 },
   ]
   const folderItems = [FAVORITES, ...folders].map((folder) => ({
@@ -40,8 +51,10 @@ export function Rail({ page, onNavigate }: RailProps) {
     icon: folder === FAVORITES ? Star : Folder,
     amount: videos.filter((video) => foldersOf(video).includes(folder)).length,
   }))
+  // The settings of a game belong to the games.
+  const current = typeof page === 'object' && 'game' in page ? 'games' : page
   const show = (item: NavItem) => (
-    <NavButton key={item.label} item={item} current={page} onNavigate={onNavigate} />
+    <NavButton key={item.label} item={item} current={current} onNavigate={onNavigate} />
   )
 
   return (
@@ -101,7 +114,8 @@ function NavButton({ item, current, onNavigate }: NavButtonProps) {
 
 /** Tells pages apart. A folder can have the same name as one of the other pages. */
 export function keyOf(page: Page): string {
-  return typeof page === 'string' ? page : `folder ${page.folder}`
+  if (typeof page === 'string') return page
+  return 'game' in page ? `game ${page.game}` : `folder ${page.folder}`
 }
 
 /** How full the library is, and how much of that is in folders and will never be cleared up. */

@@ -157,7 +157,7 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     expect(second.time - first.time).toBeCloseTo(2, 0)
     expect(death.time - second.time).toBeCloseTo(1, 0)
 
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('button', { name: 'Games', exact: true }).click()
     await page.getByRole('button', { name: /^Counter-Strike 2/ }).click()
     await page.getByRole('button', { name: 'Remove' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
@@ -268,7 +268,7 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     try {
       await app.open()
       const { page } = app
-      await page.getByRole('button', { name: 'Settings' }).click()
+      await page.getByRole('button', { name: 'Games', exact: true }).click()
       await page.getByRole('button', { name: /^Aimlabs/ }).click()
       await page.getByRole('checkbox', { name: 'Clip automatically' }).click()
       await openGame('aimlabs')

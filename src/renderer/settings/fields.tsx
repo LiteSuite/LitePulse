@@ -1,15 +1,20 @@
-import { type KeyboardEvent, type ReactNode, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useContext, useState } from 'react'
 import { BetaTag } from '../components/BetaTag.tsx'
 import styles from './fields.module.css'
+import { SearchContext, useIsFound } from './search.ts'
 
 /** Settings that belong together. */
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <section className={styles.group} aria-label={title}>
-      {title && <h3>{title}</h3>}
+  const search = useContext(SearchContext)
+  const heading = title ?? search?.group
+  const group = (
+    <section className={styles.group} aria-label={heading}>
+      {heading && <h3>{heading}</h3>}
       <div className={styles.card}>{children}</div>
     </section>
   )
+  if (!search || !title) return group
+  return <SearchContext value={{ ...search, group: title }}>{group}</SearchContext>
 }
 
 interface RowProps {
@@ -20,8 +25,15 @@ interface RowProps {
   hint?: ReactNode
 }
 
+interface SettingProps extends RowProps {
+  /** Other words that players may search for. The title and a hint of plain text count anyway. */
+  keywords?: string
+}
+
 /** One setting: what it does on the left, and the control on the right. */
-export function Row({ icon, title, isBeta, hint, children }: RowProps & { children: ReactNode }) {
+export function Row(props: SettingProps & { children: ReactNode }) {
+  const { icon, title, isBeta, hint, keywords, children } = props
+  if (!useIsFound(title, hint, keywords)) return null
   return (
     <div className={styles.row}>
       <Description icon={icon} title={title} isBeta={isBeta} hint={hint} />
@@ -35,13 +47,15 @@ interface FieldProps<T> {
   onChange: (value: T) => void
 }
 
-interface SwitchRowProps extends RowProps, FieldProps<boolean> {
+interface SwitchRowProps extends SettingProps, FieldProps<boolean> {
   /** A button to the left of the switch. */
   action?: ReactNode
 }
 
 /** A setting that is on or off. A click anywhere in the row changes it. */
-export function SwitchRow({ icon, title, hint, action, value, onChange }: SwitchRowProps) {
+export function SwitchRow(props: SwitchRowProps) {
+  const { icon, title, hint, keywords, action, value, onChange } = props
+  if (!useIsFound(title, hint, keywords)) return null
   return (
     <label className={styles.row}>
       <Description icon={icon} title={title} hint={hint} />

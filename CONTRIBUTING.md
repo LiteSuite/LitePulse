@@ -39,14 +39,14 @@ The Windows workflow builds the installer and tries it out. It only runs the tes
 | `src/main/games`     | Finds events, one folder per game                                   |
 | `src/main/library`   | Videos on the disk, the storage limit, saving clips                 |
 | `src/main/windows`   | Asks Windows for a game's window, folder, icon and sound            |
-| `src/renderer`       | The window: library, editor, settings                               |
+| `src/renderer`       | The window: library, editor, games, settings                        |
 | `src/shared`         | Used by both sides: settings, rules for clips, the API between them |
 
 ## Adding a game
 
 LitePulse never opens a game's process, reads its memory or changes its files, because anti-cheat software watches for that. Please keep it that way. Some games have an official way to tell other programs what happens in them, which is better than any other. For Counter-Strike 2, that takes a small file of our own in the game's folder. The `connect` function of its pack puts it there.
 
-1. Describe the game in `src/shared/games.ts`, and add its ID to `src/shared/settings.ts`. It then shows up in the settings.
+1. Describe the game in `src/shared/games.ts`, and add its ID to `src/shared/settings.ts`. It then shows up in the Games tab.
 2. Choose a drawing for it in `src/renderer/components/GameIcon.tsx`. Players see it until they install the game, which then has its real icon.
 3. Give it a folder in `src/main/games`. Its `index.ts` exports a `GamePack` with a detector, which gets one part of the picture a few times a second and returns what has happened.
 

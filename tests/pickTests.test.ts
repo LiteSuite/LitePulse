@@ -9,7 +9,8 @@ describe('picking the tests for a change', () => {
   it.each([
     ['README.md', none],
     ['src/renderer/editor/EditorPage.tsx', none],
-    ['src/renderer/settings/GameSettings.tsx', none],
+    ['src/renderer/games/GameSettings.tsx', none],
+    ['src/renderer/settings/SettingsPage.tsx', none],
     ['tests/e2e/library.test.ts', none],
     ['tests/clips.test.ts', none],
     ['src/renderer/components/events.tsx', { recording: false, games: true }],

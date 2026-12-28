@@ -54,6 +54,7 @@ export function StorageSettings() {
     <Group>
       <Row
         title="Storage limit"
+        keywords="disk drive space full size cap"
         hint={`About ${count(Math.round(hours), 'hour')} of gameplay. When it's full, your oldest videos are deleted, except those in a folder.`}
       >
         <NumberField
@@ -67,11 +68,16 @@ export function StorageSettings() {
       </Row>
       <SwitchRow
         title="Delete recordings first"
+        keywords="disk space"
         hint="Clips are only deleted once there are no recordings left"
         value={recordingsFirst}
         onChange={(value) => update({ recordingsFirst: value })}
       />
-      <Row title="Keep clips for" hint="Clips in a folder are never deleted">
+      <Row
+        title="Keep clips for"
+        keywords="days age old delete"
+        hint="Clips in a folder are never deleted"
+      >
         <Select
           label="Keep clips for"
           value={keepClipsDays}
@@ -79,7 +85,11 @@ export function StorageSettings() {
           onChange={(days) => changeDays({ keepClipsDays: days }, 'clip')}
         />
       </Row>
-      <Row title="Keep recordings for" hint="Recordings in a folder are never deleted">
+      <Row
+        title="Keep recordings for"
+        keywords="days age old delete"
+        hint="Recordings in a folder are never deleted"
+      >
         <Select
           label="Keep recordings for"
           value={keepRecordingsDays}
@@ -87,7 +97,11 @@ export function StorageSettings() {
           onChange={(days) => changeDays({ keepRecordingsDays: days }, 'recording')}
         />
       </Row>
-      <Row title="Save videos in" hint={<span className={styles.path}>{libraryFolder}</span>}>
+      <Row
+        title="Save videos in"
+        keywords="folder location path directory disk drive"
+        hint={<span className={styles.path}>{libraryFolder}</span>}
+      >
         <button
           type="button"
           className="button"

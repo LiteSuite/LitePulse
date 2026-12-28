@@ -21,10 +21,9 @@ interface LibraryPageProps {
   view: LibraryView
   onOpen: (id: string) => void
   onNavigate: (page: Page) => void
-  onChooseGames: () => void
 }
 
-export function LibraryPage({ view, onOpen, onNavigate, onChooseGames }: LibraryPageProps) {
+export function LibraryPage({ view, onOpen, onNavigate }: LibraryPageProps) {
   const state = useAppState()
   const folder = typeof view === 'object' ? view.folder : undefined
   const kind = typeof view === 'object' ? 'videos' : view
@@ -132,7 +131,7 @@ export function LibraryPage({ view, onOpen, onNavigate, onChooseGames }: Library
             {folder || hasGames ? emptyText(view) : 'Choose the games you play to get started'}
           </p>
           {!folder && !hasGames && (
-            <button type="button" className="button primary" onClick={onChooseGames}>
+            <button type="button" className="button primary" onClick={() => onNavigate('games')}>
               Choose games
             </button>
           )}
