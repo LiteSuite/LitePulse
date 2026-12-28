@@ -166,6 +166,8 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
       problems: [] as string[],
       starts: 0,
       methods: [] as string[],
+      /** Called while a recording is being started. */
+      onStarting: () => {},
       launches: [] as GameId[],
       greetings: 0,
       idleTime: 0,
@@ -177,6 +179,7 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
       chooseSource: (_window, { captureMethod }): CaptureSource => {
         world.starts++
         world.methods.push(captureMethod)
+        world.onStarting()
         return { method: 'input', args: ['-re', '-i', source()], capture: SIZE }
       },
       settings: () => settings,
@@ -500,11 +503,12 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     await sleep(2500)
     expect(world.starts).toBe(2)
     // Stopping it before it has really started works too.
+    world.onStarting = () => service.stopRecording()
     service.recordDesktop()
-    await sleep(50)
-    service.stopRecording()
-    await sleep(3000)
+    await vi.waitFor(() => expect(world.results).toHaveLength(3), { timeout: 15_000 })
+    await sleep(2500)
     expect(service.status.state).toBe('stopped')
+    expect(world.starts).toBe(3)
     expect(world.greetings).toBe(2)
     await service.shutDown()
   })
