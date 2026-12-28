@@ -22,6 +22,7 @@ import type { Video } from '../shared/library.ts'
 import { DEFAULT_GAME_SETTINGS, type Settings, settingsSchema } from '../shared/settings.ts'
 import type { SoundInput, SoundProblem } from '../shared/status.ts'
 import { storageRules } from '../shared/storage.ts'
+import { DiscordStatus } from './discord.ts'
 import { ENCODER_NAMES, type Encoder, findEncoder, SOFTWARE_ENCODER } from './ffmpeg/encoders.ts'
 import { Ffmpeg } from './ffmpeg/ffmpeg.ts'
 import { ffmpegPath } from './ffmpeg/path.ts'
@@ -101,6 +102,7 @@ export class LitePulse {
   private library!: Library
   /** Resolves when the library can be used. */
   private opening!: Promise<void>
+  private readonly discord: DiscordStatus
   private libraryProblem: string | undefined
   private window: BrowserWindow | undefined
   private notification: Notification | undefined
@@ -138,6 +140,8 @@ export class LitePulse {
       this.publish()
       return encoder
     })
+    const { discordAddresses } = testGame || {}
+    this.discord = new DiscordStatus({ addresses: discordAddresses, log })
     this.service = new RecordingService({
       findGames,
       idleTime,
@@ -251,6 +255,12 @@ export class LitePulse {
     }
   }
 
+  private showOnDiscord(): void {
+    const { status } = this.service
+    const isShown = status.state === 'recording' && this.settings.get().showOnDiscord
+    this.discord.show(isShown ? status : undefined)
+  }
+
   private get unsaved(): SavingVideo[] {
     return this.service.unsaved.flatMap(({ videoId, isKept, duration, events, progress }) => {
       const video = this.library.get(videoId)
@@ -266,6 +276,7 @@ export class LitePulse {
     setTimeout(() => {
       this.isPublishing = false
       this.tray.update(this.service.status)
+      this.showOnDiscord()
       this.send('state', this.state)
     }, 50)
   }

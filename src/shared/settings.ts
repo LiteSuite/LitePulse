@@ -79,6 +79,9 @@ export const settingsSchema = z.object({
     .union([z.literal(10), z.literal(20), z.literal(50), z.literal(1000)])
     .default(20),
 
+  /** Lets the player's friends on Discord see which game is being recorded. */
+  showOnDiscord: z.boolean().default(true),
+
   startWithWindows: z.boolean().default(true),
   autoUpdate: z.boolean().default(true),
   /** Tells the player on top of a game that its recording has started, or that there is a clip. */

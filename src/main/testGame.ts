@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { GameId } from '../shared/games.ts'
 import type { CaptureSource } from './ffmpeg/capture.ts'
 import type { RunningGame } from './recording/runningGame.ts'
@@ -27,6 +27,11 @@ export function createTestGame(file: string) {
     },
     idleTime: () => (read().isIdle ? 1000 : 0),
     idleAfter: 3,
+    discordAddresses: [
+      process.platform === 'win32'
+        ? `\\\\?\\pipe\\${basename(dirname(file))}`
+        : join(dirname(file), 'discord'),
+    ],
     findFolder: () => dirname(file),
     chooseSource: (): CaptureSource => ({
       method: 'input',

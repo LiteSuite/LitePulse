@@ -27,6 +27,12 @@ export function GeneralSettings() {
         value={settings.showOverlay}
         onChange={(showOverlay) => update({ showOverlay })}
       />
+      <SwitchRow
+        title="Discord status"
+        hint="Lets your friends see which game you're clipping"
+        value={settings.showOnDiscord}
+        onChange={(showOnDiscord) => update({ showOnDiscord })}
+      />
       <Row title="Discord file limit" hint="Clips you copy for Discord are shrunk to fit">
         <Select
           label="Discord file limit"

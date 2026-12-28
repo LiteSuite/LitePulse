@@ -6,6 +6,7 @@ import type { GameId } from '../../src/shared/games.ts'
 import { DEFAULT_GAME_SETTINGS } from '../../src/shared/settings.ts'
 import { AimlabsHistory } from '../support/aimlabsHistory.ts'
 import { CounterStrike } from '../support/counterStrike.ts'
+import { Discord, discordAddress } from '../support/discord.ts'
 import { hasFfmpeg, makeMatch, makeRounds } from '../support/ffmpeg.ts'
 import { LeagueServer, PLAYER } from '../support/leagueServer.ts'
 import { PATIENCE } from '../support/patience.ts'
@@ -201,6 +202,28 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     const { videos, saving } = await app.state()
     expect(saving).toEqual([])
     expect(videos.filter((video) => video.kind === 'recording')).toHaveLength(1)
+  })
+
+  it("shows the game in the player's Discord status, unless they turn that off", async () => {
+    const discord = new Discord()
+    await discord.open(discordAddress(app.folder))
+    try {
+      await app.open()
+      await openGame()
+      const shows = (activity: unknown) =>
+        vi.waitFor(() => expect(discord.shown).toEqual(activity), 30_000 * PATIENCE)
+      await shows(expect.objectContaining({ name: 'Clipping VALORANT' }))
+      await app.page.getByRole('button', { name: 'Settings' }).click()
+      await app.page.getByRole('button', { name: 'General' }).click()
+      await app.page.getByRole('checkbox', { name: 'Discord status' }).click()
+      await shows(undefined)
+      await app.page.getByRole('checkbox', { name: 'Discord status' }).click()
+      await shows(expect.objectContaining({ state: 'with LitePulse' }))
+      await closeGame()
+      await shows(undefined)
+    } finally {
+      await discord.close()
+    }
   })
 
   it('counts rounds in Teamfight Tactics, and clips the end of the match', async () => {
