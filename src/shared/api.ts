@@ -29,6 +29,8 @@ export interface AppState {
   downloads: Record<GameId, GameDownload>
   /** Finished videos, newest first. */
   videos: Video[]
+  /** What is being recorded, unless only its clips are kept. */
+  live?: Video
   /** Recordings that have ended but aren't ready yet, newest first. */
   saving: SavingVideo[]
   /** The names of the player's own folders. */

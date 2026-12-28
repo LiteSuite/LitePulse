@@ -166,19 +166,26 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
 
   it('pauses while the player is away', async () => {
     await app.open()
+    const { page } = app
+    await page.getByRole('button', { name: 'Recordings' }).click()
+    await page.getByRole('heading', { name: 'No recordings yet' }).waitFor()
     await openGame()
+    // It is in the list from the start, but there is nothing to open yet.
+    const row = page.getByRole('main').getByRole('listitem')
+    await row.getByText('Recording', { exact: true }).waitFor()
+    await row.getByRole('img', { name: '2 kills' }).waitFor()
+    expect(await row.getByRole('button').count()).toBe(0)
     await recorder()
       .getByText(/Kills\s*2/)
       .waitFor()
     await writeFile(app.gameFile, `${match}\nvalorant\nidle`)
     await recorder().getByText("Paused while you're away").waitFor()
+    await row.getByText('Paused').waitFor()
     await openGame()
     await recorder().getByRole('button', { name: 'Clip last 30s' }).waitFor()
 
     // Until the recording is ready, its place shows how far that is.
-    await app.page.getByRole('button', { name: 'Recordings' }).click()
-    await app.page.getByRole('heading', { name: 'No recordings yet' }).waitFor()
-    const seen = await app.page.evaluateHandle(() => {
+    const seen = await page.evaluateHandle(() => {
       const seen: Array<{ rows: number; buttons: number; progress: number }> = []
       const look = () => {
         const bar = document.querySelector<HTMLProgressElement>('main li progress')
@@ -194,14 +201,14 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     })
     await closeGame()
     await recorder().getByText('Waiting for a game').waitFor()
-    await app.page.getByRole('main').getByRole('listitem').getByRole('button').first().waitFor()
+    await row.getByRole('button').first().waitFor()
     const looks = await seen.jsonValue()
     expect(looks.length).toBeGreaterThan(0)
     for (const { rows, buttons } of looks) expect([rows, buttons]).toEqual([1, 0])
     const progress = looks.map((look) => look.progress)
     expect(progress).toEqual(progress.toSorted((a, b) => a - b))
-    const { videos, saving } = await app.state()
-    expect(saving).toEqual([])
+    const { videos, live, saving } = await app.state()
+    expect([live, saving]).toEqual([undefined, []])
     expect(videos.filter((video) => video.kind === 'recording')).toHaveLength(1)
   })
 

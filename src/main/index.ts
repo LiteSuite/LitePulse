@@ -38,7 +38,11 @@ async function start(): Promise<void> {
   app.on('window-all-closed', () => {})
   app.once('before-quit', (event) => {
     event.preventDefault()
-    litePulse.shutDown().finally(() => app.exit())
+    litePulse.shutDown().finally(() => {
+      // Without this in the log, something else has ended the app.
+      log('Closed')
+      app.exit()
+    })
   })
 }
 

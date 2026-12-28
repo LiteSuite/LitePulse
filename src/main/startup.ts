@@ -15,7 +15,10 @@ export async function startsWithWindows(): Promise<boolean | undefined> {
     return state === 'new' ? undefined : state === 'on'
   }
   const { launchItems } = app.getLoginItemSettings({ args })
-  return launchItems.find(({ scope }) => scope === 'user')?.enabled
+  const item = launchItems.find(({ scope }) => scope === 'user')
+  if (!item) return undefined
+  const { isTurnedOff } = await import('./windows/startupSwitch.ts')
+  return !isTurnedOff(item.name)
 }
 
 /**

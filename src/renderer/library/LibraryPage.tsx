@@ -13,7 +13,7 @@ import { ChooseFolders, deleteFolder, NameFolder } from './folders.tsx'
 import { useGameFilter } from './GameFilter.tsx'
 import styles from './LibraryPage.module.css'
 import { RecordingRow } from './RecordingRow.tsx'
-import { SavingRow } from './SavingRow.tsx'
+import { LiveRow, SavingRow } from './UnfinishedRow.tsx'
 import { useSelection } from './useSelection.ts'
 import { deleteVideos, nameOf } from './VideoActions.tsx'
 
@@ -31,9 +31,10 @@ export function LibraryPage({ view, onOpen, onNavigate, onChooseGames }: Library
   const isShown = (video: Video) =>
     folder ? foldersOf(video).includes(folder) : `${video.kind}s` === kind
   // Those that aren't ready can only be looked at.
-  const saving = kind === 'recordings' ? state.saving : []
+  const { live, saving } = state
+  const unfinished = kind === 'recordings' ? [...(live ? [live] : []), ...saving] : []
   const [gameFilter, all] = useGameFilter<Video | SavingVideo>([
-    ...saving,
+    ...unfinished,
     ...state.videos.filter(isShown),
   ])
   const videos = all.filter((video) => !video.unfinished)
@@ -110,6 +111,8 @@ export function LibraryPage({ view, onOpen, onNavigate, onChooseGames }: Library
             {ofDay.map((video) =>
               'progress' in video ? (
                 <SavingRow key={video.id} video={video} />
+              ) : video.unfinished ? (
+                <LiveRow key={video.id} video={video} />
               ) : (
                 <Item
                   key={video.id}

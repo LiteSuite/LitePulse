@@ -209,6 +209,11 @@ export class RecordingService {
     return { state: this.saving.size > 0 ? 'saving' : 'waiting', problem }
   }
 
+  /** The recording that is going on, or paused. */
+  get live(): LiveRecording | undefined {
+    return this.current?.recording
+  }
+
   /** The recordings that are being saved. */
   get unsaved(): LiveRecording[] {
     return [...this.saving.keys()]

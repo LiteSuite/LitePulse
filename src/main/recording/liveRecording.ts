@@ -174,10 +174,15 @@ export class LiveRecording {
     return this.parts.reduce((sum, part) => sum + lengthOf(part), 0)
   }
 
-  /** Whether the full recording goes into the library, and not only its clips. */
+  /** Whether the player wants the full recording, and not only its clips. */
+  get isWanted(): boolean {
+    return this.tools.rules().keepRecording || this.hasLostClips
+  }
+
+  /** Whether the full recording goes into the library. */
   get isKept(): boolean {
     const isWorthKeeping = !this.game || this.duration >= MIN_LENGTH || this.events.length > 0
-    return isWorthKeeping && (this.tools.rules().keepRecording || this.hasLostClips)
+    return isWorthKeeping && this.isWanted
   }
 
   /** Makes a clip of what just happened. Returns its length, because there may be less of it. */

@@ -1,7 +1,13 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { DEFAULT_GAME_SETTINGS } from '../../src/shared/settings.ts'
 import { TestApp } from '../e2e/testApp.ts'
+import { PATIENCE } from '../support/patience.ts'
+import { PretendGame } from './pretendGame.ts'
 
 /** The programs that Windows starts, and the ones that were turned off in its settings. */
 const PROGRAMS = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
@@ -39,11 +45,48 @@ describe.skipIf(process.env.LITEPULSE_STORE)('starting with Windows', () => {
     expect(startCommand()).toBeUndefined()
   })
 
+  // This uses the app's real folder, which only a computer for tests can do without.
+  it.runIf(process.env.CI)('records a game although nobody has opened the window', async () => {
+    const command = startCommand() ?? ''
+    await app.close()
+    const folder = join(process.env.APPDATA ?? '', 'LitePulse')
+    const log = () => readFile(join(folder, 'logs', 'litepulse.log'), 'utf8').catch(() => '')
+    const { valorant } = DEFAULT_GAME_SETTINGS
+    const settings = { libraryFolder: app.libraryFolder, games: { valorant }, autoUpdate: false }
+    await rm(folder, { recursive: true, force: true })
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'settings.json'), JSON.stringify(settings))
+    await cp('dist/games', join(folder, 'games'), { recursive: true })
+    const game = await PretendGame.create(app.folder, 40, [])
+    const patience = { timeout: 60_000 * PATIENCE }
+    try {
+      spawn(command, { shell: true, detached: true, stdio: 'ignore' }).unref()
+      await expect.poll(log, patience).toContain('Started by Windows')
+      await expect.poll(log, patience).toContain('Encoder:')
+      game.open()
+      await expect.poll(log, patience).toContain('Recording VALORANT')
+      await sleep(25_000)
+      await game.close()
+      await expect.poll(log, patience).toMatch(/Recorded VALORANT: .* kept: true/)
+    } finally {
+      await game.close()
+      spawnSync('taskkill', ['/IM', 'LitePulse.exe', '/T', '/F'])
+      console.log(await log())
+      await rm(folder, { recursive: true, force: true, maxRetries: 5 })
+    }
+  })
+
   // This comes last, because the workflow then checks that uninstalling cleans up.
   it('is on from the first start, and follows the switch that Windows has for it', async () => {
     const program = realpathSync.native(process.env.LITEPULSE_APP ?? '')
     const command = `"${program}" --hidden`.toLowerCase()
     expect(startCommand()).toBe(command)
+
+    // Some versions of Windows have another mark for "on".
+    registry('add', SWITCHES, '/t', 'REG_BINARY', '/d', '060000000000000000000000', '/f')
+    await restart()
+    await sleep(2000)
+    expect(await toggle().isChecked()).toBe(true)
 
     // This is what the settings of Windows write: a 3 for "off", and the time.
     registry('add', SWITCHES, '/t', 'REG_BINARY', '/d', '030000008096980000000000', '/f')

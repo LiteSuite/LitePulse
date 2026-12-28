@@ -1,0 +1,50 @@
+/* Has the same columns as a recording, and its buttons' space at the end. */
+.row {
+  display: grid;
+  grid-template-columns: 144px 1fr 190px;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 88px 10px 10px;
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.row progress::-webkit-progress-value {
+  border-radius: 3px;
+  transition: width 0.4s ease-out;
+}
+
+/* Lines up the numbers with those of the other recordings. */
+.row > [role="img"] {
+  gap: 0;
+}
+
+.row > [role="img"] > span {
+  width: 60px;
+}
+
+.live::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--alarm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live::before {
+    animation: beat 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes beat {
+  50% {
+    opacity: 0.35;
+  }
+}

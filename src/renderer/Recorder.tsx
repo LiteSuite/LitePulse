@@ -5,6 +5,7 @@ import type { RecorderStatus } from '../shared/status.ts'
 import { formatTime } from './format.ts'
 import styles from './Recorder.module.css'
 import { call, useAppState } from './state.tsx'
+import { useNow } from './useNow.ts'
 
 /** Shows what the recorder is doing, with the buttons that make sense at that moment. */
 export function Recorder() {
@@ -142,11 +143,7 @@ function Count({ name, value }: { name: string; value: number }) {
 }
 
 function Clock({ since }: { since: number }) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useNow()
   return (
     <p className={`${styles.line} number`} data-live="true">
       {formatTime((now - since) / 1000)}

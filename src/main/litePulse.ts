@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { homedir, uptime } from 'node:os'
 import { join } from 'node:path'
 import packFiles from 'virtual:game-packs'
 import {
@@ -175,6 +175,11 @@ export class LitePulse {
 
   /** @param args What the app was started with. */
   start(args: string[]): void {
+    const isHidden = args.includes('--hidden')
+    // The installer starts the app like this after an update.
+    const isUpdated = args.includes('--updated')
+    const reason = isUpdated ? 'after an update' : isHidden ? 'by Windows' : 'by the player'
+    log(`Started ${reason}, ${Math.round(uptime() / 60)} min after the computer`)
     void this.settings.update({})
     void this.followWindows()
     this.openLibrary()
@@ -190,9 +195,7 @@ export class LitePulse {
     void this.deleteLeftovers().catch((error) => log("Couldn't delete old files.", error))
     this.publish()
 
-    // The installer starts the app like this after an update.
-    const isUpdated = args.includes('--updated')
-    if (isUpdated ? shouldReopen() : !args.includes('--hidden')) this.openWindow()
+    if (isUpdated ? shouldReopen() : !isHidden) this.openWindow()
     // An update that doesn't work must not be installed over and over.
     if (!isUpdated) setTimeout(() => this.update(), FIRST_UPDATE)
     setInterval(() => {
@@ -244,6 +247,7 @@ export class LitePulse {
       settings: this.settings.get(),
       downloads: this.packs.status,
       videos: this.library.list().filter((video) => !video.unfinished),
+      live: this.live,
       saving: this.unsaved,
       folders: this.library.folders,
       recorder: this.service.status,
@@ -265,6 +269,12 @@ export class LitePulse {
     // Nobody else has to know about a recording of the desktop.
     const { game, since } = isShown ? status : {}
     this.discord.show(game && since ? { game, since } : undefined)
+  }
+
+  private get live(): Video | undefined {
+    const { live } = this.service
+    const video = live?.isWanted ? this.library.get(live.videoId) : undefined
+    return video && live && { ...video, duration: live.duration, events: live.events }
   }
 
   private get unsaved(): SavingVideo[] {
@@ -400,6 +410,7 @@ export class LitePulse {
       const { startWithWindows } = this.settings.get()
       if (isOn === undefined) await setStartWithWindows(startWithWindows)
       else if (isOn !== startWithWindows) {
+        log(`Starting with Windows is turned ${isOn ? 'on' : 'off'} in Windows`)
         await this.settings.update({ startWithWindows: isOn })
         this.publish()
       }
