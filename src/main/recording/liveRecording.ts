@@ -7,7 +7,7 @@ import {
   eventsInParts,
   type GameEvent,
 } from '../../shared/events.ts'
-import { GAMES, type GameId } from '../../shared/games.ts'
+import { type GameId, nameOf } from '../../shared/games.ts'
 import type { Segment, Video } from '../../shared/library.ts'
 import type { GameSettings, Settings } from '../../shared/settings.ts'
 import { now as clock } from '../clock.ts'
@@ -27,8 +27,8 @@ export interface RecordingTools {
   library: Library
   pack: GamePack
   settings: Pick<Settings, 'fps' | 'quality'>
-  /** What to do in this game. The player can change that during the recording. */
-  rules: () => GameSettings
+  /** What to do with it. The player can change that during the recording. */
+  rules: () => Pick<GameSettings, 'keepRecording' | 'autoClip'>
   sound?: SoundSource
   /** Called when a clip has been saved or an event has been spotted. */
   onChange: () => void
@@ -41,7 +41,8 @@ export interface RecordingTools {
 }
 
 export interface RecordingResult {
-  game: GameId
+  /** Left out for the desktop. */
+  game?: GameId
   /** Seconds. */
   duration: number
   clips: number
@@ -75,7 +76,7 @@ interface Part {
 
 /** How much is kept after the player has left, in seconds. */
 const AFTER_LEAVING = 5
-/** A shorter recording in which nothing happened is not worth keeping. */
+/** A shorter recording of a game in which nothing happened is not worth keeping. */
 const MIN_LENGTH = 20
 
 /** How far a recording is saved after each step, from 0 to 1. Joining its parts takes the longest. */
@@ -83,7 +84,8 @@ const SAVED = { closed: 0.1, clips: 0.4, joined: 0.9 }
 
 /** A recording in progress. It spots events, and cuts clips while the file still grows. */
 export class LiveRecording {
-  readonly game: GameId
+  /** Left out for the desktop. */
+  readonly game: GameId | undefined
   events: GameEvent[] = []
   /** How much of it has been saved after its end, from 0 to 1. */
   progress = 0
@@ -110,13 +112,13 @@ export class LiveRecording {
   private recorder!: Recorder
   private video!: Video
 
-  static async start(game: GameId, source: CaptureSource, tools: RecordingTools) {
+  static async start(game: GameId | undefined, source: CaptureSource, tools: RecordingTools) {
     const recording = new LiveRecording(game, source, tools)
     await recording.begin()
     return recording
   }
 
-  private constructor(game: GameId, source: CaptureSource, tools: RecordingTools) {
+  private constructor(game: GameId | undefined, source: CaptureSource, tools: RecordingTools) {
     this.game = game
     this.source = source
     this.tools = tools
@@ -174,7 +176,7 @@ export class LiveRecording {
 
   /** Whether the full recording goes into the library, and not only its clips. */
   get isKept(): boolean {
-    const isWorthKeeping = this.duration >= MIN_LENGTH || this.events.length > 0
+    const isWorthKeeping = !this.game || this.duration >= MIN_LENGTH || this.events.length > 0
     return isWorthKeeping && (this.tools.rules().keepRecording || this.hasLostClips)
   }
 
@@ -250,7 +252,7 @@ export class LiveRecording {
     const { ffmpeg, scaler, encoder, library, pack, settings, log } = tools
     const { fps, quality } = settings
     const { view, looksPerSecond } = pack
-    const file = library.newFile('recording', `${GAMES[this.game].name} ${timestamp(Date.now())}`)
+    const file = library.newFile('recording', `${nameOf(this.game)} ${timestamp(Date.now())}`)
     const path = join(library.folder, file)
     const part: Part = { file, start: Number.NaN, end: undefined }
     const before = this.part
@@ -294,7 +296,7 @@ export class LiveRecording {
       this.video = await this.tools.library.add({
         kind: 'recording',
         file: this.part.file,
-        title: GAMES[this.game].name,
+        title: nameOf(this.game),
         game: this.game,
         createdAt: Date.now() - this.recorder.time * 1000,
         duration: 0,
@@ -404,7 +406,7 @@ export class LiveRecording {
     const { ffmpeg, library, onChange } = this.tools
     const { game } = this
     const createdAt = this.video.createdAt + plan.start * 1000
-    const name = `${GAMES[game].name} ${timestamp(createdAt)}`
+    const name = `${nameOf(game)} ${timestamp(createdAt)}`
     const file = library.newFile('clip', `${name} ${describeEvents(this.eventsIn(plan), game)}`)
     const target = join(library.folder, file)
     const inFile = { start: plan.start - source.start, end: plan.end - source.start }

@@ -60,13 +60,19 @@ const OVERLAY_MARGIN = 24
 /** The first version of Windows that can leave a window out of a video, and not only black it out. */
 const WINDOWS_10_2004 = 19_041
 
-/** That a recording has started, with the key for clips, or how many seconds were clipped. */
-type OverlayMessage = { hotkey: string } | { clipped: string }
+export interface OverlayMessage {
+  /** Whether a recording has started, or something else is done. */
+  kind: 'recording' | 'done'
+  title: string
+  /** Something else to know about: which key does what. */
+  hotkey?: string
+  action?: string
+}
 
 let overlay: BrowserWindow | undefined
 
 /**
- * Tells the player something about the recording of a game, on the screen that starts at the
+ * Tells the player something about the recording, on the screen that starts at the
  * given point, in pixels.
  *
  * It is an ordinary window, just like the notifications of Windows, so the game doesn't
@@ -74,11 +80,11 @@ let overlay: BrowserWindow | undefined
  */
 export function openOverlay(
   origin: Point,
-  { name, overlayCorner }: Game,
+  corner: Game['overlayCorner'],
   message: OverlayMessage,
 ): void {
   const { bounds } = screen.getDisplayNearestPoint(screen.screenToDipPoint(origin))
-  const isTopLeft = overlayCorner === 'top left'
+  const isTopLeft = corner === 'top left'
   const right = bounds.width - OVERLAY_SIZE.width - OVERLAY_MARGIN
   const bottom = bounds.height - OVERLAY_SIZE.height - OVERLAY_MARGIN
   overlay?.destroy()
@@ -107,7 +113,7 @@ export function openOverlay(
     if (overlay === window) overlay = undefined
   })
   window.webContents.on('render-process-gone', () => window.destroy())
-  const details = new URLSearchParams({ name, corner: overlayCorner, ...message })
+  const details = new URLSearchParams({ corner, ...message })
   loadPage(window, 'overlay', `${details}`)
 }
 

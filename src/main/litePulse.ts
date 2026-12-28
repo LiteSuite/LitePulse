@@ -16,8 +16,8 @@ import {
   shell,
 } from 'electron'
 import icon from '../../resources/icon.png?asset'
-import type { ApiHandlers, AppState, Messages, SavingVideo } from '../shared/api.ts'
-import { GAME_IDS, GAMES, type GameId } from '../shared/games.ts'
+import type { ApiHandlers, AppState, HotkeyName, Messages, SavingVideo } from '../shared/api.ts'
+import { GAME_IDS, GAMES, type GameId, nameOf } from '../shared/games.ts'
 import type { Video } from '../shared/library.ts'
 import { DEFAULT_GAME_SETTINGS, type Settings, settingsSchema } from '../shared/settings.ts'
 import type { SoundInput, SoundProblem } from '../shared/status.ts'
@@ -34,14 +34,14 @@ import { Library } from './library/library.ts'
 import { type SaveTools, saveClip } from './library/saveClip.ts'
 import { LOG_FILE, log } from './log.ts'
 import { serveMedia } from './media.ts'
-import { openMainWindow, openOverlay, paintWindow } from './pages.ts'
+import { type OverlayMessage, openMainWindow, openOverlay, paintWindow } from './pages.ts'
 import { chooseSource } from './recording/chooseSource.ts'
 import type { SoundDevices } from './recording/computerSound.ts'
 import type { RecordingResult } from './recording/liveRecording.ts'
 import { listenToMicrophone } from './recording/microphone.ts'
 import type { SoundSource } from './recording/recorder.ts'
 import { RecordingService } from './recording/recordingService.ts'
-import type { FindGames, GameWindow } from './recording/runningGame.ts'
+import type { FindDesktop, FindGames, GameWindow } from './recording/runningGame.ts'
 import { createSoundSource } from './recording/soundCapture.ts'
 import { setStartWithWindows, startsWithWindows } from './startup.ts'
 import { Store } from './store.ts'
@@ -57,8 +57,8 @@ const UPDATE_INTERVAL = 60 * 60_000
 const EXPIRY_INTERVAL = 60 * 60_000
 /** There may be no network yet when Windows has just started. */
 const FIRST_UPDATE = 20_000
-/** Asking for a clip again this soon doesn't make another one. In milliseconds. */
-const CLIP_PAUSE = 1000
+/** Pressing a hotkey again this soon does nothing. In milliseconds. */
+const HOTKEY_PAUSE = 1000
 /** How long the player gets to answer when Windows asks about the microphone. */
 const MICROPHONE_TIMEOUT = 60_000
 /** What earlier versions kept for montages. */
@@ -66,6 +66,7 @@ const LEFTOVERS = ['montage.json', 'songs']
 
 export interface WindowsParts {
   findGames: FindGames
+  findDesktop: FindDesktop
   /** For how many seconds the player hasn't touched the mouse or the keyboard. */
   idleTime: () => number
   installedGames: InstalledGames
@@ -108,14 +109,15 @@ export class LitePulse {
   private notification: Notification | undefined
   private soundProblems: AppState['soundProblems'] = {}
   private highlightsProblem: string | undefined
-  private isHotkeyTaken = false
+  private takenHotkeys: HotkeyName[] = []
   private clipAskedAt = 0
+  private desktopAskedAt = 0
   private isPublishing = false
   private saving: AbortController | undefined
   private copying: AbortController | undefined
 
   constructor(parts: WindowsParts) {
-    const { findGames, idleTime, installedGames, copyFile } = parts
+    const { findGames, findDesktop, idleTime, installedGames, copyFile } = parts
     const { soundDevices, readAppIcon, playChime } = parts
     this.soundDevices = soundDevices
     this.readAppIcon = readAppIcon
@@ -144,6 +146,7 @@ export class LitePulse {
     this.discord = new DiscordStatus({ addresses: discordAddresses, log })
     this.service = new RecordingService({
       findGames,
+      findDesktop,
       idleTime,
       chooseSource,
       ...testGame,
@@ -165,6 +168,7 @@ export class LitePulse {
       clip: () => this.clipNow(),
       stop: () => this.service.stopRecording(),
       resume: () => this.service.resumeRecording(),
+      recordDesktop: () => this.service.recordDesktop(),
       quit: () => app.quit(),
     })
   }
@@ -231,7 +235,7 @@ export class LitePulse {
   }
 
   private get state(): AppState {
-    const { encoder, highlightsProblem, isHotkeyTaken, libraryProblem, soundProblems } = this
+    const { encoder, highlightsProblem, libraryProblem, soundProblems, takenHotkeys } = this
     return {
       version: app.getVersion(),
       update: this.updater.status,
@@ -246,7 +250,7 @@ export class LitePulse {
       soundProblems,
       highlightsProblem,
       libraryProblem,
-      isHotkeyTaken,
+      takenHotkeys,
       hasWideScreen: screen.getAllDisplays().some(({ size }) => size.width / size.height > 1.8),
       encoder: encoder && {
         name: ENCODER_NAMES[encoder.codec],
@@ -258,7 +262,9 @@ export class LitePulse {
   private showOnDiscord(): void {
     const { status } = this.service
     const isShown = status.state === 'recording' && this.settings.get().showOnDiscord
-    this.discord.show(isShown ? status : undefined)
+    // Nobody else has to know about a recording of the desktop.
+    const { game, since } = isShown ? status : {}
+    this.discord.show(game && since ? { game, since } : undefined)
   }
 
   private get unsaved(): SavingVideo[] {
@@ -321,7 +327,7 @@ export class LitePulse {
   }
 
   /** Tells the player once in every recording when something can't be heard. */
-  private chooseSound(gameProcess: number): SoundSource | undefined {
+  private chooseSound(gameProcess: number | undefined): SoundSource | undefined {
     this.soundProblems = {}
     return createSoundSource({
       settings: this.settings.get(),
@@ -329,7 +335,8 @@ export class LitePulse {
       gameProcess,
       choice: () => {
         const { recordGameSound, leftOutApps } = this.settings.get()
-        return { hearsGame: recordGameSound, leftOut: leftOutApps }
+        const hearsGame = recordGameSound || gameProcess === undefined
+        return { hearsGame, leftOut: leftOutApps }
       },
       onProblem: (input, problem) => {
         const isNew = this.noteSound(input, problem)
@@ -366,15 +373,20 @@ export class LitePulse {
   }
 
   private applySettings(): void {
-    const { clipHotkey, theme } = this.settings.get()
+    const { clipHotkey, desktopHotkey, theme } = this.settings.get()
     nativeTheme.themeSource = theme
     globalShortcut.unregisterAll()
-    try {
-      const register = () => globalShortcut.register(clipHotkey, () => this.clipNow())
-      this.isHotkeyTaken = clipHotkey !== '' && !register()
-    } catch {
-      this.isHotkeyTaken = true
+    const isTaken = (hotkey: string, press: () => void) => {
+      try {
+        return hotkey !== '' && !globalShortcut.register(hotkey, press)
+      } catch {
+        return true
+      }
     }
+    this.takenHotkeys = [
+      ...(isTaken(clipHotkey, () => this.clipNow()) ? (['clip'] as const) : []),
+      ...(isTaken(desktopHotkey, () => this.toggleDesktop()) ? (['desktop'] as const) : []),
+    ]
   }
 
   /**
@@ -520,7 +532,7 @@ export class LitePulse {
   /** Clips what just happened. The player hears and sees at once that it worked. */
   private clipNow(): void {
     // Windows repeats a key for as long as the player holds it down.
-    const isRepeated = Date.now() - this.clipAskedAt < CLIP_PAUSE
+    const isRepeated = Date.now() - this.clipAskedAt < HOTKEY_PAUSE
     this.clipAskedAt = Date.now()
     const clip = isRepeated ? undefined : this.service.clipNow()
     if (!clip) return
@@ -535,7 +547,35 @@ export class LitePulse {
     }
     // The window shows it too, and nobody needs to see it twice.
     if (!showOverlay || this.window?.isFocused()) return
-    openOverlay(clip.window.screen, GAMES[clip.game], { clipped: `${seconds}` })
+    const title = `Clipped the last ${seconds} seconds`
+    this.showOverlay(clip.game, clip.window, { kind: 'done', title })
+  }
+
+  /** Starts to record the desktop, or stops that. The recording of a game isn't touched. */
+  private toggleDesktop(): void {
+    const isRepeated = Date.now() - this.desktopAskedAt < HOTKEY_PAUSE
+    this.desktopAskedAt = Date.now()
+    if (isRepeated) return
+    const { isOnDesktop, status, recordedWindow } = this.service
+    if (isOnDesktop) this.service.stopRecording()
+    else this.service.recordDesktop()
+    if (!recordedWindow || !this.settings.get().showOverlay || this.window?.isFocused()) return
+    const game = 'game' in status ? status.game : undefined
+    this.showOverlay(
+      game,
+      recordedWindow,
+      isOnDesktop
+        ? { kind: 'done', title: 'Recording stopped' }
+        : { kind: 'recording', title: `Already recording ${nameOf(game)}` },
+    )
+  }
+
+  private showOverlay(
+    game: GameId | undefined,
+    { screen }: GameWindow,
+    message: OverlayMessage,
+  ): void {
+    openOverlay(screen, game ? GAMES[game].overlayCorner : 'bottom right', message)
   }
 
   private handleCalls(): void {
@@ -599,6 +639,7 @@ export class LitePulse {
       clipNow: () => this.clipNow(),
       stopRecording: () => this.service.stopRecording(),
       resumeRecording: () => this.service.resumeRecording(),
+      recordDesktop: () => this.service.recordDesktop(),
     }
   }
 
@@ -705,20 +746,27 @@ export class LitePulse {
     if (filePaths[0]) await this.updateSettings({ libraryFolder: filePaths[0] })
   }
 
-  /** Tells the player on top of the game that it is being recorded. */
-  private greet(game: GameId, { screen }: GameWindow): void {
-    const { showOverlay, clipHotkey } = this.settings.get()
-    if (!showOverlay) return
-    openOverlay(screen, GAMES[game], { hotkey: this.isHotkeyTaken ? '' : clipHotkey })
+  /** Tells the player on top of everything else what is being recorded. */
+  private greet(game: GameId | undefined, window: GameWindow): void {
+    const { showOverlay, clipHotkey, desktopHotkey } = this.settings.get()
+    // Whoever has just clicked the button for the desktop sees it in the window.
+    if (!showOverlay || (!game && this.window?.isFocused())) return
+    const isTaken = this.takenHotkeys.includes(game ? 'clip' : 'desktop')
+    this.showOverlay(game, window, {
+      kind: 'recording',
+      title: `Recording ${game ? nameOf(game) : 'your desktop'}`,
+      hotkey: isTaken ? '' : game ? clipHotkey : desktopHotkey,
+      action: game ? 'save a clip' : 'stop',
+    })
   }
 
   private announce({ game, duration, clips, isKept }: RecordingResult): void {
-    log(`Recorded ${GAMES[game].name}: ${Math.round(duration)} s, ${clips} clips, kept: ${isKept}`)
+    log(`Recorded ${nameOf(game)}: ${Math.round(duration)} s, ${clips} clips, kept: ${isKept}`)
     if (clips === 0 && !isKept) return
     const minutes = Math.max(1, Math.round(duration / 60))
     this.notify(
       clips === 0 ? 'Recording saved' : clips === 1 ? '1 new clip' : `${clips} new clips`,
-      `From ${minutes} min of ${GAMES[game].name}`,
+      `From ${minutes} min of ${game ? nameOf(game) : 'your desktop'}`,
     )
   }
 

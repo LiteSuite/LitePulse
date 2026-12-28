@@ -1,20 +1,21 @@
 import { statfs } from 'node:fs/promises'
 import { countEvents } from '../../shared/events.ts'
-import { GAMES, type GameId } from '../../shared/games.ts'
+import { type GameId, nameOf } from '../../shared/games.ts'
 import type { Video } from '../../shared/library.ts'
-import type { Settings } from '../../shared/settings.ts'
+import { DEFAULT_GAME_SETTINGS, type Settings } from '../../shared/settings.ts'
 import type { RecorderStatus } from '../../shared/status.ts'
 import { GIGABYTE } from '../../shared/storage.ts'
 import type { CaptureSource } from '../ffmpeg/capture.ts'
 import { SOFTWARE_ENCODER } from '../ffmpeg/encoders.ts'
-import type { GamePack } from '../games/detector.ts'
+import { EMPTY_PACK, type GamePack } from '../games/detector.ts'
 import type { SourceSettings } from './chooseSource.ts'
 import { LiveRecording, type RecordingResult, type RecordingTools } from './liveRecording.ts'
 import type { SoundSource } from './recorder.ts'
-import type { FindGames, GameWindow, RunningGame } from './runningGame.ts'
+import type { FindDesktop, FindGames, GameWindow, RunningGame } from './runningGame.ts'
 
 export interface ServiceOptions {
   findGames: FindGames
+  findDesktop: FindDesktop
   /** Picks what to record, given how often recording this game has failed already. */
   chooseSource: (window: GameWindow, settings: SourceSettings, failures: number) => CaptureSource
   settings: () => Settings
@@ -26,12 +27,12 @@ export interface ServiceOptions {
   /** Waits until it is known what the graphics card can do, and the library is open. */
   tools: () => Promise<Pick<RecordingTools, 'ffmpeg' | 'scaler' | 'encoder' | 'library' | 'log'>>
   /** Called before each recording, and returns what to listen to. */
-  chooseSound: (gameProcess: number) => SoundSource | undefined
+  chooseSound: (gameProcess: number | undefined) => SoundSource | undefined
   onStatus: () => void
   /** Called when a game has been opened, even if it isn't recorded. */
   onLaunched: (game: GameId) => void
-  /** Called when the recording of a newly launched game has started. */
-  onStarted: (game: GameId, window: GameWindow) => void
+  /** Called when the recording of a newly launched game has started, or one of the desktop. */
+  onStarted: (game: GameId | undefined, window: GameWindow) => void
   /** Called when a clip that the player asked for with `clipNow` is ready. */
   onClipSaved: (clip: Video) => void
   /** Called when a game has ended and all its clips are ready. */
@@ -66,6 +67,17 @@ const MISSED_LOOKS = 2
  */
 const RESIZED_LOOKS = 3
 
+/** How often to try to record the desktop. */
+const DESKTOP_ATTEMPTS = 3
+/** No program has this number. */
+const DESKTOP = -1
+/** The player decides when it is recorded, and there is nothing to find. */
+const DESKTOP_RULES = {
+  keepRecording: true,
+  cropSides: false,
+  autoClip: { ...DEFAULT_GAME_SETTINGS.valorant.autoClip, enabled: false },
+}
+
 /** What the service remembers about a game for as long as it is open. */
 interface Launch {
   processId?: number
@@ -85,6 +97,8 @@ export class RecordingService {
   /** The games that were open at the last look, recorded or not. */
   private open: RunningGame[] = []
   private launch: Launch = newLaunch()
+  /** Set while the player wants a recording of the desktop. Games have to wait for that. */
+  private desktop: { running: RunningGame; launchBefore: Launch } | undefined
   private isStarting = false
   private current:
     | {
@@ -137,6 +151,35 @@ export class RecordingService {
   stopRecording(): void {
     this.launch.isStopped = true
     this.finish()
+    this.leaveDesktop()
+  }
+
+  /** Records the desktop until the player stops that. The recording of a game goes on instead. */
+  recordDesktop(): void {
+    if (this.current || this.isStarting || this.desktop) return
+    const running = { processId: DESKTOP, window: this.options.findDesktop() }
+    this.desktop = { running, launchBefore: this.launch }
+    this.launch = newLaunch(running)
+    this.problem = undefined
+    this.options.onStatus()
+    void Promise.resolve(this.looking).then(() => this.look())
+  }
+
+  /** Where the recording that is going on shows something. */
+  get recordedWindow(): GameWindow | undefined {
+    return this.current?.window
+  }
+
+  get isOnDesktop(): boolean {
+    return this.desktop !== undefined
+  }
+
+  /** Goes back to the game that was there before, if it still is. */
+  private leaveDesktop(): void {
+    if (!this.desktop) return
+    this.launch = this.desktop.launchBefore
+    this.desktop = undefined
+    this.options.onStatus()
   }
 
   resumeRecording(): void {
@@ -145,7 +188,7 @@ export class RecordingService {
   }
 
   /** Makes a clip of the last seconds, and tells of which ones. There may be nothing to clip. */
-  clipNow(): { game: GameId; window: GameWindow; seconds: number } | undefined {
+  clipNow(): { game?: GameId; window: GameWindow; seconds: number } | undefined {
     if (!this.current || this.current.recording.isPaused) return undefined
     const { recording, window } = this.current
     const seconds = recording.clipLastSeconds(this.options.settings().clipHotkeySeconds)
@@ -160,6 +203,7 @@ export class RecordingService {
       const events = Object.fromEntries(countEvents(current.recording.events))
       return { state: 'recording', game, since, events, clips, problem }
     }
+    if (this.desktop) return { state: 'starting', problem }
     if (launch.game && this.isStarting) return { state: 'starting', game: launch.game, problem }
     if (launch.game && launch.isStopped) return { state: 'stopped', game: launch.game, problem }
     return { state: this.saving.size > 0 ? 'saving' : 'waiting', problem }
@@ -174,9 +218,9 @@ export class RecordingService {
     return this.open.some((running) => running.game === game)
   }
 
-  /** Whether a game is open, recorded or not, or its last clips are being made. */
+  /** Whether something is recorded or being saved, or a game is open that isn't recorded. */
   get isBusy(): boolean {
-    return this.launch.game !== undefined || this.saving.size > 0
+    return this.launch.processId !== undefined || this.saving.size > 0
   }
 
   private look(): void {
@@ -194,7 +238,7 @@ export class RecordingService {
     this.open = games
     for (const { game } of launched) this.options.onLaunched(game)
 
-    const running = this.choose(games)
+    const running = this.desktop?.running ?? this.choose(games)
     if (running?.processId !== this.launch.processId) {
       this.launch = newLaunch(running)
       if (running) this.problem = undefined
@@ -210,7 +254,7 @@ export class RecordingService {
   }
 
   /** Picks the game to follow: one that should be recorded, and rather the same as before. */
-  private choose(games: RunningGame[]): RunningGame | undefined {
+  private choose(games: ReturnType<FindGames>): RunningGame | undefined {
     const wanted = games.filter(({ game }) => this.options.settings().games[game]?.record)
     const isSame = ({ processId }: RunningGame) => processId === this.launch.processId
     return wanted.find(isSame) ?? wanted[0] ?? games.find(isSame) ?? games[0]
@@ -221,7 +265,8 @@ export class RecordingService {
    * one recording. Only a game that gets its real size right after its launch starts over.
    */
   private hasEnded(current: NonNullable<typeof this.current>, running?: RunningGame): boolean {
-    if (!this.options.settings().games[current.recording.game]) return true
+    const { game } = current.recording
+    if (game && !this.options.settings().games[game]) return true
     if (running?.processId !== current.processId) return true
     const { window } = running
     const isThere = window?.handle === current.window.handle
@@ -277,7 +322,7 @@ export class RecordingService {
 
   private async pause(current: NonNullable<typeof this.current>, reason: string): Promise<void> {
     const { log } = await this.options.tools()
-    log?.(`Paused ${GAMES[current.recording.game].name}, because ${reason}`)
+    log?.(`Paused ${nameOf(current.recording.game)}, because ${reason}`)
     try {
       await current.recording.pause()
     } catch (error) {
@@ -317,7 +362,8 @@ export class RecordingService {
       current.activeAt = Math.max(current.activeAt, Date.now() - idleTime() * 1000)
     }
     const activeAt = Math.max(current.activeAt, recording.lastEventAt)
-    const { pauseWhenIdle } = this.options.settings().games[recording.game] ?? {}
+    const { game } = recording
+    const { pauseWhenIdle } = (game && this.options.settings().games[game]) ?? {}
     const isAway = pauseWhenIdle && Date.now() - activeAt >= idleAfter * 1000
     if (isAway && !recording.isPaused) return recording.pause(activeAt)
     if (isAway || !recording.isPaused || !window || window.isMinimized) return
@@ -327,7 +373,7 @@ export class RecordingService {
 
     const { launch } = this
     try {
-      await recording.resume(chooseSound(processId), current.source)
+      await recording.resume(chooseSound(game && processId), current.source)
       this.watchEnd(current)
     } catch (error) {
       if (this.current !== current || ++current.failures < RESUME_ATTEMPTS) return
@@ -341,32 +387,36 @@ export class RecordingService {
     const { onBlind, onProblem, onStatus, onStarted, onClipSaved } = this.options
     const { launch } = this
     const settings = this.options.settings()
-    const rules = settings.games[game]
-    if (launch.isStopped || Date.now() < launch.retryAt || !rules?.record) return
+    const own = game && settings.games[game]
+    if (launch.isStopped || Date.now() < launch.retryAt || (game && !own?.record)) return
+    const rules = own || DESKTOP_RULES
+    const isWhole = !game && ({ captureMethod: 'screen' } as const)
 
     this.isStarting = true
     onStatus()
     try {
-      const [found, pack] = await Promise.all([tools(), loadPack(game)])
+      const [found, pack] = await Promise.all([tools(), game ? loadPack(game) : EMPTY_PACK])
       if ((await freeSpace(found.library.folder)) < FREE_SPACE) {
         launch.retryAt = Date.now() + 60_000
         this.warn('Not enough disk space. Free up at least 2 GB to record.')
+        this.leaveDesktop()
         return
       }
-      found.log?.(`Recording ${GAMES[game].name}, ${window.size.width}x${window.size.height}`)
+      found.log?.(`Recording ${nameOf(game)}, ${window.size.width}x${window.size.height}`)
       const { cropSides: isCropped } = rules
-      const source = chooseSource(window, { ...settings, cropSides: isCropped }, launch.failures)
+      const wanted = { ...settings, ...isWhole, cropSides: isCropped }
+      const source = chooseSource(window, wanted, launch.failures)
       const recording = await LiveRecording.start(game, source, {
         ...found,
         // By the third attempt the graphics card may be to blame.
         ...(launch.failures >= 2 && { scaler: 'cpu', encoder: SOFTWARE_ENCODER }),
         pack,
         settings,
-        sound: chooseSound(processId),
-        rules: () => this.options.settings().games[game] ?? rules,
+        sound: chooseSound(game && processId),
+        rules: () => (game && this.options.settings().games[game]) ?? rules,
         onChange: onStatus,
         onClipSaved,
-        onBlind: (error) => onBlind(game, error),
+        onBlind: (error) => game && onBlind(game, error),
         onProblem,
       })
       const now = Date.now()
@@ -374,7 +424,7 @@ export class RecordingService {
       const times = { startedAt: now, activeAt: now }
       this.current = { recording, processId, window, source, isCropped, ...times, ...counts }
       this.problem = undefined
-      if (!launch.hasStarted) onStarted(game, window)
+      if (!launch.hasStarted && !launch.isStopped) onStarted(game, window)
       launch.hasStarted = true
       this.watchEnd(this.current)
       if (launch.isStopped) this.finish()
@@ -390,7 +440,12 @@ export class RecordingService {
     launch.failures++
     launch.retryAt = Date.now() + Math.min(60_000, 3000 * launch.failures)
     // Once can happen, for example when the game has just closed its window.
-    if (launch.failures > 1) this.warn("Couldn't record your game", reason)
+    if (launch.failures > 1) {
+      const isDesktop = launch.processId === DESKTOP
+      this.warn(isDesktop ? "Couldn't record your desktop" : "Couldn't record your game", reason)
+    }
+    // Nobody would expect it to start by itself much later.
+    if (launch === this.launch && launch.failures >= DESKTOP_ATTEMPTS) this.leaveDesktop()
   }
 
   /** Lets the recording complete in the background, so that a new one can start right away. */

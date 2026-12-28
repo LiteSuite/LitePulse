@@ -12,7 +12,7 @@ const PAGES = [
   { title: 'General', Page: GeneralSettings },
   { title: 'Video & audio', Page: VideoSettings },
   { title: 'Storage', Page: StorageSettings },
-  { title: 'Hotkey', Page: HotkeySettings },
+  { title: 'Hotkeys', Page: HotkeySettings },
 ]
 
 export function SettingsPage() {

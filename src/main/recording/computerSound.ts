@@ -13,7 +13,7 @@ export interface SoundDevices {
    * The devices to listen to: the default one, and any other that the game plays on. If the
    * player leaves something out, each app that is still heard counts as a device.
    */
-  find(gameProcess: number, choice: SoundChoice): string[]
+  find(gameProcess: number | undefined, choice: SoundChoice): string[]
   /** Starts listening to a device. */
   open(id: string): SoundDevice | Promise<SoundDevice>
   /** The apps that can be left out. This doesn't work in every version of Windows. */
@@ -34,7 +34,7 @@ export interface SoundDevice {
 
 interface ListenOptions {
   devices: SoundDevices
-  gameProcess: number
+  gameProcess: number | undefined
   /** What the player wants to hear at the moment. */
   choice: () => SoundChoice
   /** Gets the sound of each device by itself. */

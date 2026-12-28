@@ -9,6 +9,7 @@ const autoClipSchema = z.object({
   headshotsOnly: z.boolean().default(false),
   /** Kills this many seconds apart, or less, belong to the same streak. */
   streakGap: z.number().int().min(3).max(60).default(15),
+  achievements: z.boolean().default(true),
   deaths: z.boolean().default(false),
   assists: z.boolean().default(false),
   /** Winning a match, or being knocked out of it. */
@@ -42,6 +43,7 @@ const perGame = <Value extends z.ZodType>(value: Value) =>
     tarkov: value.optional(),
     league: value.optional(),
     tft: value.optional(),
+    minecraft: value.optional(),
     aimlabs: value.optional(),
   })
 
@@ -72,6 +74,8 @@ export const settingsSchema = z.object({
   /** Saves the last few seconds of play as a clip. Empty turns it off. */
   clipHotkey: z.string().max(40).default('F8'),
   clipHotkeySeconds: z.number().int().min(5).max(300).default(30),
+  /** Starts and stops a recording of the whole screen. Empty turns it off. */
+  desktopHotkey: z.string().max(40).default('Ctrl+F8'),
   playSounds: z.boolean().default(true),
 
   /** The largest file that the player can send there. */
@@ -107,6 +111,8 @@ export const DEFAULT_GAME_SETTINGS: Record<GameId, GameSettings> = {
   tarkov: gameSchema.parse({ autoClip: { minKills: 1 } }),
   league: gameSchema.parse({}),
   tft: gameSchema.parse({}),
+  // There is nothing else to clip but achievements, and some deaths are worth it.
+  minecraft: gameSchema.parse({ autoClip: { deaths: true } }),
   // Most of the time, nobody needs a clip of every task. And nothing happens before one.
   aimlabs: gameSchema.parse({ autoClip: { enabled: false, secondsBefore: 3 } }),
 }

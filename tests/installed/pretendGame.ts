@@ -8,6 +8,11 @@ import { type MatchRow, makeMatch } from '../support/ffmpeg.ts'
 
 const TITLE = 'Pretend game'
 
+interface Look {
+  height?: number
+  title?: string
+}
+
 /**
  * A window that LitePulse believes to be a game: a video player with the name of the game's
  * program, which shows a drawn match of VALORANT on the whole screen.
@@ -35,10 +40,10 @@ export class PretendGame {
     this.match = join(folder, 'match.mp4')
   }
 
-  open(height = 1080): void {
+  open({ height = 1080, title = TITLE }: Look = {}): void {
     const place = ['-noborder', '-alwaysontop', '-left', '0', '-top', '0']
     const size = ['-x', '1920', '-y', `${height}`]
-    const args = ['-loglevel', 'error', '-window_title', TITLE, ...place, ...size, this.match]
+    const args = ['-loglevel', 'error', '-window_title', title, ...place, ...size, this.match]
     this.player = spawn(this.program, args, { stdio: 'inherit' })
   }
 

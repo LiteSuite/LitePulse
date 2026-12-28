@@ -1,6 +1,6 @@
-import { Check, Scissors, Square } from 'lucide-react'
+import { Check, Monitor, Scissors, Square } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
-import { GAME_IDS, GAMES } from '../shared/games.ts'
+import { GAME_IDS, GAMES, nameOf } from '../shared/games.ts'
 import type { RecorderStatus } from '../shared/status.ts'
 import { formatTime } from './format.ts'
 import styles from './Recorder.module.css'
@@ -26,15 +26,24 @@ function Status({ recorder }: { recorder: RecorderStatus }) {
   switch (recorder.state) {
     case 'waiting': {
       const games = GAME_IDS.filter((game) => settings.games[game])
-      if (games.length === 0) return <Line>No games yet</Line>
       const [first, ...others] = games.filter((game) => settings.games[game]?.record)
-      if (!first) return <Line>Recording is off</Line>
-      return <Line>Waiting for {others.length > 0 ? 'a game' : GAMES[first].name}</Line>
+      const waiting = `Waiting for ${others.length > 0 ? 'a game' : nameOf(first)}`
+      return (
+        <>
+          <Line>{games.length === 0 ? 'No games yet' : first ? waiting : 'Recording is off'}</Line>
+          <DesktopButton />
+        </>
+      )
     }
     case 'starting':
       return <Line isLive>Starting to record</Line>
     case 'saving':
-      return <Line isLive>Saving your clips</Line>
+      return (
+        <>
+          <Line isLive>Saving your clips</Line>
+          <DesktopButton />
+        </>
+      )
     case 'paused':
       return <Line>Paused while you're away</Line>
     case 'stopped':
@@ -44,6 +53,7 @@ function Status({ recorder }: { recorder: RecorderStatus }) {
           <button type="button" className="button" onClick={() => call('resumeRecording')}>
             Start recording
           </button>
+          <DesktopButton />
         </>
       )
     case 'recording':
@@ -62,19 +72,31 @@ function Status({ recorder }: { recorder: RecorderStatus }) {
             </button>
           </div>
           <dl className={styles.counts}>
-            {Object.entries(GAMES[recorder.game].counts).map(([name, kinds]) => (
-              <Count
-                key={name}
-                name={name}
-                value={kinds.reduce((sum, kind) => sum + (recorder.events[kind] ?? 0), 0)}
-              />
-            ))}
+            {Object.entries(recorder.game ? GAMES[recorder.game].counts : {}).map(
+              ([name, kinds]) => (
+                <Count
+                  key={name}
+                  name={name}
+                  value={kinds.reduce((sum, kind) => sum + (recorder.events[kind] ?? 0), 0)}
+                />
+              ),
+            )}
             <Count name="Clips" value={recorder.clips} />
           </dl>
           <ClipButton seconds={settings.clipHotkeySeconds} />
         </div>
       )
   }
+}
+
+/** For everything that isn't a game. */
+function DesktopButton() {
+  return (
+    <button type="button" className="button" onClick={() => call('recordDesktop')}>
+      <Monitor size={15} />
+      Record desktop
+    </button>
+  )
 }
 
 /** How long the button shows that it worked, in milliseconds. */

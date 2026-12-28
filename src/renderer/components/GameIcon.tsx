@@ -1,4 +1,13 @@
-import { Backpack, Bomb, Crosshair, Hexagon, type LucideIcon, Swords, Target } from 'lucide-react'
+import {
+  Backpack,
+  Bomb,
+  Crosshair,
+  Hexagon,
+  type LucideIcon,
+  Pickaxe,
+  Swords,
+  Target,
+} from 'lucide-react'
 import type { GameId } from '../../shared/games.ts'
 import { ProgramIcon } from './ProgramIcon.tsx'
 
@@ -9,6 +18,7 @@ const DRAWN: Record<GameId, LucideIcon> = {
   tarkov: Backpack,
   league: Swords,
   tft: Hexagon,
+  minecraft: Pickaxe,
   aimlabs: Target,
 }
 

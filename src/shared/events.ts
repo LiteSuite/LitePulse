@@ -7,6 +7,7 @@ import type { Segment } from './library.ts'
  */
 export const EVENT_KINDS = [
   'kill',
+  'achievement',
   'death',
   'assist',
   // The player has won the match, or is out of it.
@@ -30,7 +31,7 @@ export interface GameEvent {
   start?: number
   /** When it was over, if it went on for a while. */
   end?: number
-  /** What the game calls it, such as the name of a task. */
+  /** What the game calls it, such as the name of a task or an achievement. */
   name?: string
   headshot?: boolean
 }
@@ -52,6 +53,7 @@ const STREAKS = ['Kill', 'Double kill', 'Triple kill', 'Quad kill']
 
 const TITLES: Record<GameEventKind, string> = {
   kill: 'Kill',
+  achievement: 'Achievement',
   death: 'Death',
   assist: 'Assist',
   victory: 'Victory',

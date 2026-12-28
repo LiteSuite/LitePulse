@@ -9,6 +9,7 @@ import { CounterStrike } from '../support/counterStrike.ts'
 import { Discord, discordAddress } from '../support/discord.ts'
 import { hasFfmpeg, makeMatch, makeRounds } from '../support/ffmpeg.ts'
 import { LeagueServer, PLAYER } from '../support/leagueServer.ts'
+import { MinecraftLog } from '../support/minecraftLog.ts'
 import { PATIENCE } from '../support/patience.ts'
 import { TestApp } from './testApp.ts'
 
@@ -296,6 +297,85 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     expect(clip.duration).toBeGreaterThan(9)
   })
 
+  it('clips achievements and deaths in Minecraft', async () => {
+    app.home = join(app.folder, 'home')
+    const log = new MinecraftLog(app.home)
+    log.start()
+    await app.open()
+    await openGame('minecraft')
+    await recorder()
+      .getByText(/Achievements\s*0/)
+      .waitFor()
+    await sleep(10_000)
+    log.chat('Steve_1 has made the advancement [Stone Age]')
+    log.chat('Alex has made the advancement [Acquire Hardware]')
+    await recorder()
+      .getByText(/Achievements\s*1/)
+      .waitFor()
+    await sleep(9000)
+    log.chat('Steve_1 was blown up by Creeper')
+    await recorder()
+      .getByText(/Deaths\s*1/)
+      .waitFor()
+    await recorder().getByRole('button', { name: 'Stop recording' }).click()
+    await recorder().getByText('Recording stopped').waitFor()
+    await app.page.getByRole('listitem').getByText('Stone Age').waitFor()
+    await app.page.getByRole('button', { name: 'Recordings' }).click()
+    await app.page.getByRole('img', { name: '1 achievement, 1 death' }).waitFor()
+    expect((await app.state()).highlightsProblem).toBeUndefined()
+  })
+
+  it('records the desktop with a button or a hotkey, without a game', async () => {
+    /** Presses the key as if the player was somewhere else. */
+    const press = () =>
+      app.evaluate(({ BrowserWindow }) => {
+        for (const window of BrowserWindow.getAllWindows()) window.isFocused = () => false
+        const { hotkeys } = globalThis as unknown as { hotkeys: Record<string, () => void> }
+        hotkeys['Ctrl+F8']()
+      })
+    await app.launch()
+    // Nobody can press a key for the whole computer in a test.
+    await app.evaluate(({ globalShortcut }) => {
+      const hotkeys: Record<string, () => void> = {}
+      Object.assign(globalThis, { hotkeys })
+      const { register } = globalShortcut
+      globalShortcut.register = (key, press) => {
+        hotkeys[`${key}`] = press
+        return register.call(globalShortcut, key, press)
+      }
+    })
+    await app.waitForWindow()
+    const { page } = app
+    // Any change of the settings registers the keys again.
+    await page.evaluate(() => window.litepulse.call('updateSettings', { fps: 30 }))
+
+    await recorder().getByRole('button', { name: 'Record desktop' }).click()
+    const stopButton = recorder().getByRole('button', { name: 'Stop recording' })
+    await stopButton.waitFor()
+    expect(await recorder().getByText('Kills').count()).toBe(0)
+    await sleep(3000)
+    await recorder()
+      .getByRole('button', { name: /^Clip last/ })
+      .click()
+    await stopButton.click()
+    await recorder().getByRole('button', { name: 'Record desktop' }).waitFor()
+    await page.getByRole('button', { name: 'Recordings' }).click()
+    await page.getByRole('listitem').getByText('Desktop').waitFor()
+
+    await press()
+    const started = await app.waitForOverlay()
+    await started.getByText('Recording your desktop').waitFor()
+    await started.getByText('Press Ctrl+F8 to stop').waitFor()
+    await sleep(2000)
+    await press()
+    await (await app.waitForOverlay('done')).getByText('Recording stopped').waitFor()
+    // The new one is also in the list while it is being saved.
+    await expect.poll(async () => (await app.state()).videos.length).toBe(3)
+    const { videos } = await app.state()
+    expect(videos.map(({ kind }) => kind).toSorted()).toEqual(['clip', 'recording', 'recording'])
+    expect(videos.every(({ game }) => game === undefined)).toBe(true)
+  })
+
   it('shows at once that it clips, on top of the game or in its window', async () => {
     const setFocus = (isFocused: boolean) =>
       app.evaluate(({ BrowserWindow }, isFocused) => {
@@ -313,7 +393,7 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     await recorder()
       .getByRole('button', { name: /^Clipped \d+s$/ })
       .waitFor()
-    const overlay = await app.waitForOverlay('clipped')
+    const overlay = await app.waitForOverlay('done')
     await overlay.getByText(/^Clipped the last \d+ seconds$/).waitFor()
     // There is never more than one message on top of the game.
     await expect.poll(() => greeting.isClosed()).toBe(true)

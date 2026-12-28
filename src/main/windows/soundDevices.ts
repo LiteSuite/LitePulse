@@ -42,7 +42,7 @@ export function createSoundDevices(
   const canHearApps = Number(release().split('.')[2]) >= FIRST_BUILD_WITH_APPS
   const openApp = createAppSound(startWorker)
 
-  function find(gameProcess: number, choice: SoundChoice): string[] {
+  function find(gameProcess: number | undefined, choice: SoundChoice): string[] {
     const hearsAll = choice.hearsGame && choice.leftOut.length === 0
     if (!canHearApps || hearsAll) return findDevices(gameProcess)
     const [processes, playing] = [listProcesses(), findPlaying()]
@@ -50,7 +50,7 @@ export function createSoundDevices(
     return chosen.map((id) => `${PROCESS}${id}`)
   }
 
-  function findDevices(gameProcess: number): string[] {
+  function findDevices(gameProcess: number | undefined): string[] {
     using objects = new DisposableStack()
     const keep = (object: unknown) => objects.adopt(object, audio.release)
 
@@ -58,7 +58,8 @@ export function createSoundDevices(
     const ids = [audio.readId(keep(ask(audio.getDefaultDevice, list, OUTPUT, FOR_GAMES)))]
     for (const device of listDevices(keep, list)) {
       const id = audio.readId(device)
-      if (!ids.includes(id) && playingOn(device).includes(gameProcess)) ids.push(id)
+      const isUsed = gameProcess !== undefined && playingOn(device).includes(gameProcess)
+      if (!ids.includes(id) && isUsed) ids.push(id)
     }
     return ids
   }

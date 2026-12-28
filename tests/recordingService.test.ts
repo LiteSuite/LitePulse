@@ -11,14 +11,15 @@ import { Library } from '../src/main/library/library.ts'
 import { chooseSource, type SourceSettings } from '../src/main/recording/chooseSource.ts'
 import type { RecordingResult } from '../src/main/recording/liveRecording.ts'
 import { RecordingService } from '../src/main/recording/recordingService.ts'
-import type { RunningGame } from '../src/main/recording/runningGame.ts'
+import type { GameWindow, RunningGame } from '../src/main/recording/runningGame.ts'
 import type { GameId } from '../src/shared/games.ts'
 import type { Video } from '../src/shared/library.ts'
 import { DEFAULT_GAME_SETTINGS, type Settings, settingsSchema } from '../src/shared/settings.ts'
 import { FFMPEG, hasFfmpeg, makeMatch } from './support/ffmpeg.ts'
 
 const SIZE = { width: 1280, height: 720 }
-const game = (processId: number, handle = 1, id: GameId = 'valorant'): RunningGame => ({
+type OpenGame = RunningGame & { game: GameId }
+const game = (processId: number, handle = 1, id: GameId = 'valorant'): OpenGame => ({
   game: id,
   processId,
   window: {
@@ -159,20 +160,23 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     own.autoClip.minKills = 1
     const settings = settingsSchema.parse({ quality: 'small', games: { valorant: own } })
     const world = {
-      running: undefined as RunningGame | undefined,
-      others: [] as RunningGame[],
+      running: undefined as OpenGame | undefined,
+      others: [] as OpenGame[],
       results: [] as RecordingResult[],
       problems: [] as string[],
       starts: 0,
+      methods: [] as string[],
       launches: [] as GameId[],
       greetings: 0,
       idleTime: 0,
       clips: [] as Video[],
     }
     const service = new RecordingService({
+      findDesktop: () => ({ ...(game(0).window as GameWindow), handle: 0 }),
       findGames: () => [...world.others, ...(world.running ? [world.running] : [])],
-      chooseSource: (): CaptureSource => {
+      chooseSource: (_window, { captureMethod }): CaptureSource => {
         world.starts++
+        world.methods.push(captureMethod)
         return { method: 'input', args: ['-re', '-i', source()], capture: SIZE }
       },
       settings: () => settings,
@@ -242,7 +246,7 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
   })
 
   /** A game whose window has some size, and that the player may have left for another window. */
-  const resized = (id: number, size: Size, isActive = true, isMinimized = false): RunningGame => {
+  const resized = (id: number, size: Size, isActive = true, isMinimized = false): OpenGame => {
     const running = game(id, id)
     const window = running.window && { ...running.window, size, isActive, isMinimized }
     return { ...running, window }
@@ -442,6 +446,77 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     const { duration } = await ffmpeg.probe(library.pathOf(full))
     expect(duration).toBeCloseTo(world.results[0].duration, 0)
     expect(world.greetings).toBe(1)
+    await service.shutDown()
+  })
+
+  it.concurrent('records the desktop until the player stops that, even if a game opens', async () => {
+    const { world, service, library, reach } = await watch('desktop', () => match, 3)
+    // Nobody touches the mouse during a film.
+    world.idleTime = 1000
+    service.recordDesktop()
+    service.recordDesktop()
+    expect(service.status.state).toBe('starting')
+    expect(service.isBusy).toBe(true)
+    await reach('recording')
+    expect(service.isOnDesktop).toBe(true)
+    world.running = game(900)
+    await vi.waitFor(() => expect(world.launches).toEqual(['valorant']), { timeout: 15_000 })
+    await sleep(5000)
+    expect(service.status).toMatchObject({ state: 'recording', events: {} })
+    expect(service.status).not.toMatchObject({ game: 'valorant' })
+    expect(service.clipNow()?.seconds).toBeGreaterThan(3)
+    expect(world.starts).toBe(1)
+
+    world.idleTime = 0
+    service.stopRecording()
+    await vi.waitFor(() => expect(service.status).toMatchObject({ game: 'valorant' }), {
+      timeout: 15_000,
+    })
+    await reach('recording')
+    expect(world.methods).toEqual(['screen', 'auto'])
+    // The recording of a game goes on.
+    service.recordDesktop()
+    expect(service.isOnDesktop).toBe(false)
+    await service.shutDown()
+    // It is kept although it is short.
+    expect(world.results[0]).toMatchObject({ clips: 1, isKept: true })
+    expect(world.results[0].game).toBeUndefined()
+    const titles = library.list().map((video) => [video.title, video.game])
+    expect(titles).toContainEqual(['Desktop', undefined])
+    expect(titles).toContainEqual(['Clip', undefined])
+    expect(world.problems).toEqual([])
+  })
+
+  it.concurrent('leaves a stopped game alone after a recording of the desktop', async () => {
+    const { world, service, reach } = await watch('stopped', () => match)
+    world.running = game(901)
+    await reach('recording')
+    service.stopRecording()
+    await reach('stopped')
+    service.recordDesktop()
+    await reach('recording')
+    service.stopRecording()
+    await reach('stopped')
+    await sleep(2500)
+    expect(world.starts).toBe(2)
+    // Stopping it before it has really started works too.
+    service.recordDesktop()
+    await sleep(50)
+    service.stopRecording()
+    await sleep(3000)
+    expect(service.status.state).toBe('stopped')
+    expect(world.greetings).toBe(2)
+    await service.shutDown()
+  })
+
+  it.concurrent('gives up on the desktop after a few attempts', async () => {
+    const { world, service, reach } = await watch('no desktop', () => 'missing.mp4')
+    service.recordDesktop()
+    await reach('starting')
+    await reach('waiting')
+    expect(world.starts).toBe(3)
+    expect(service.isBusy).toBe(false)
+    expect(world.problems).toEqual(["Couldn't record your desktop"])
     await service.shutDown()
   })
 

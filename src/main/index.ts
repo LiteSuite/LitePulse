@@ -46,9 +46,12 @@ async function start(): Promise<void> {
 async function loadWindowsParts(): Promise<WindowsParts> {
   if (process.platform !== 'win32') {
     const installedGames = { readIcon: async () => undefined, findFolder: () => undefined }
+    const screen = { x: 0, y: 0, width: 1920, height: 1080, output: 0 }
+    const window = { handle: 0, isMinimized: false, isActive: true }
+    const findDesktop = () => ({ ...window, size: screen, screen })
     // Files need Windows, but the tests can see from this which one it would be.
     const copyFile = (files: string[]) => clipboard.writeText(files.join('\n'))
-    return { findGames: () => [], idleTime: () => 0, installedGames, copyFile }
+    return { findGames: () => [], findDesktop, idleTime: () => 0, installedGames, copyFile }
   }
   const { loadAudioApi } = await import('./windows/audioApi.ts')
   const { createAppIcons } = await import('./windows/appIcons.ts')
@@ -63,7 +66,7 @@ async function loadWindowsParts(): Promise<WindowsParts> {
   const audio = loadAudioApi()
   const listProcesses = createProcessList()
   return {
-    findGames: createGameFinder(listProcesses),
+    ...createGameFinder(listProcesses),
     idleTime: createIdleTimer(),
     copyFile: createFileCopier(),
     installedGames: loadInstalledGames(),

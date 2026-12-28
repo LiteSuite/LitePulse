@@ -6,13 +6,11 @@ import './overlay.css'
 const wanted = new URLSearchParams(location.search)
 const find = (selector: string) => document.querySelector(selector) as HTMLElement
 
-const clipped = wanted.get('clipped')
 find('body').dataset.corner = `${wanted.get('corner')}`
-find('main').dataset.message = clipped ? 'clipped' : 'recording'
-find('strong').textContent = clipped
-  ? `Clipped the last ${clipped} seconds`
-  : `Recording ${wanted.get('name')}`
+find('main').dataset.message = `${wanted.get('kind')}`
+find('strong').textContent = wanted.get('title')
 find('kbd').textContent = wanted.get('hotkey')
+find('p span').textContent = wanted.get('action')
 find('p').hidden = !wanted.get('hotkey')
 
 // The animation also decides how long all of this is there.

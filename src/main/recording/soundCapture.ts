@@ -10,7 +10,8 @@ export interface SoundOptions {
   settings: Pick<Settings, 'recordSound' | 'recordMicrophone'>
   /** Left out where there is no Windows, as in some of the tests. */
   devices?: SoundDevices
-  gameProcess: number
+  /** Left out for the desktop. */
+  gameProcess: number | undefined
   /** What the player wants to hear of the computer at the moment. */
   choice: () => SoundChoice
   /** Called when an input can't be heard, and without a problem when it can be heard again. */

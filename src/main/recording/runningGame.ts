@@ -1,8 +1,10 @@
 import type { GameId } from '../../shared/games.ts'
 import type { Size } from '../ffmpeg/capture.ts'
 
+/** Something that can be recorded: a game, or the whole screen, which counts as one too. */
 export interface RunningGame {
-  game: GameId
+  /** Left out for the desktop. */
+  game?: GameId
   processId: number
   /** Left out while the game has no window, or only a small one such as a splash screen. */
   window?: GameWindow
@@ -20,4 +22,7 @@ export interface GameWindow {
 }
 
 /** Looks for supported games that are open right now. */
-export type FindGames = () => RunningGame[]
+export type FindGames = () => Array<RunningGame & { game: GameId }>
+
+/** Finds the screen that the player is using, as if there was a window on all of it. */
+export type FindDesktop = () => GameWindow

@@ -43,8 +43,8 @@ export function loadInstalledGames(): InstalledGames {
    * because the makers of the games don't allow that.
    */
   async function readIcon(game: GameId): Promise<Buffer | undefined> {
-    const { name, nickname = name, starter, riotId, steamId } = GAMES[game]
-    const names = [name.toLowerCase(), nickname.toLowerCase()]
+    const { name, nickname = name, launcher = name, starter, riotId, steamId } = GAMES[game]
+    const names = [name.toLowerCase(), nickname.toLowerCase(), launcher.toLowerCase()]
     const entry = LISTS.flatMap(registry.list).find(
       (entry) =>
         names.includes(registry.read(entry, 'DisplayName')?.toLowerCase() ?? '') ||

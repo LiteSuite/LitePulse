@@ -1,4 +1,5 @@
 import {
+  Award,
   Bookmark,
   CircleCheck,
   CircleX,
@@ -37,6 +38,7 @@ const Target = createLucideIcon('target', [
 
 const ICONS: Record<GameEventKind, LucideIcon> = {
   kill: Crosshair,
+  achievement: Award,
   death: Skull,
   assist: Handshake,
   victory: Trophy,

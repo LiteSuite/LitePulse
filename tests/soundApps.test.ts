@@ -50,6 +50,13 @@ it('hears the game when the app that has started it is left out', () => {
   expect(choose([2, 3, GAME], 'steam', 'steamwebhelper')).toEqual([GAME])
 })
 
+it('hears everything on the desktop', () => {
+  const onDesktop = (hearsGame: boolean) =>
+    chooseProcesses({ processes, playing: [GAME, 21, 31], hearsGame, leftOut: ['spotify'] })
+  expect(onDesktop(true)).toEqual([GAME, 31])
+  expect(onDesktop(false)).toEqual([GAME, 31])
+})
+
 it('hears everything but the game', () => {
   const helper = program(11, 'overlay.exe', GAME)
   const chooseOthers = (playing: number[], ...leftOut: string[]) =>

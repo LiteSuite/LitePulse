@@ -26,7 +26,8 @@ interface Choice extends SoundChoice {
   processes: Process[]
   /** The ones in the volume mixer of Windows. */
   playing: number[]
-  game: number
+  /** Left out for the desktop. */
+  game?: number
 }
 
 /**
@@ -37,15 +38,16 @@ export function chooseProcesses(choice: Choice): number[] {
   const { processes, playing, game, hearsGame, leftOut } = choice
   const family = new Family(processes)
   const others = playing.filter((id) => id !== game && family.has(id))
-  const isOfGame = (id: number) => family.isAncestor(game, id)
+  const isOfGame = (id: number) => game !== undefined && family.isAncestor(game, id)
+  const itself = game === undefined ? [] : [game]
   const isLeftOut = (id: number) =>
     leftOut.includes(family.appOf(id)) || (!hearsGame && isOfGame(id))
   // The game may have been started by one of the other programs, so it is heard by itself.
-  const alone = [game, ...others.filter(isLeftOut)]
+  const alone = [...itself, ...others.filter(isLeftOut)]
   const wanted = others.filter(
     (id) => !isLeftOut(id) && !alone.some((other) => family.isAncestor(id, other)),
   )
-  const chosen = hearsGame ? [game, ...wanted] : wanted
+  const chosen = hearsGame ? [...itself, ...wanted] : wanted
   return chosen.filter((id) => !chosen.some((other) => family.isAncestor(other, id)))
 }
 

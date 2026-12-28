@@ -1,18 +1,16 @@
 import { useAppState, useUpdateSettings } from '../state.tsx'
 import { Group, HotkeyField, NumberField, Row, SwitchRow } from './fields.tsx'
 
+const TAKEN = 'This key is already in use. Pick a different one.'
+
 export function HotkeySettings() {
-  const { settings, isHotkeyTaken } = useAppState()
+  const { settings, takenHotkeys } = useAppState()
   const update = useUpdateSettings()
   return (
     <Group>
       <Row
         title="Clip hotkey"
-        hint={
-          isHotkeyTaken
-            ? 'Another app uses this key. Pick a different one.'
-            : 'Works while you play'
-        }
+        hint={takenHotkeys.includes('clip') ? TAKEN : 'Works while you play'}
       >
         <HotkeyField
           label="Clip hotkey"
@@ -30,8 +28,23 @@ export function HotkeySettings() {
           onChange={(clipHotkeySeconds) => update({ clipHotkeySeconds })}
         />
       </Row>
+      <Row
+        title="Desktop hotkey"
+        hint={
+          takenHotkeys.includes('desktop')
+            ? TAKEN
+            : 'Records the screen your mouse is on. Press it again to stop.'
+        }
+      >
+        <HotkeyField
+          label="Desktop hotkey"
+          value={settings.desktopHotkey}
+          onChange={(desktopHotkey) => update({ desktopHotkey })}
+        />
+      </Row>
       <SwitchRow
         title="Play a sound"
+        hint="When you save a clip"
         value={settings.playSounds}
         onChange={(playSounds) => update({ playSounds })}
       />

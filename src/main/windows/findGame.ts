@@ -1,6 +1,6 @@
 import koffi from 'koffi'
 import { GAME_IDS, GAMES } from '../../shared/games.ts'
-import type { FindGames, GameWindow } from '../recording/runningGame.ts'
+import type { FindDesktop, FindGames, GameWindow } from '../recording/runningGame.ts'
 import type { Process } from '../recording/soundApps.ts'
 
 /** Smaller windows are splash screens. */
@@ -12,20 +12,44 @@ const DISPLAY_ATTACHED = 0x1
 const DISPLAY_PRIMARY = 0x4
 
 /**
- * Creates a function that looks for supported games.
+ * Creates functions that look for supported games, and for the screen with the mouse on it.
  *
- * It only goes through Windows' lists of processes and windows. The process of a game
+ * This only goes through Windows' lists of processes and windows. The process of a game
  * is never opened, because anti-cheat software watches for that.
  */
-export function createGameFinder(listProcesses: () => Process[]): FindGames {
+export function createGameFinder(listProcesses: () => Process[]): {
+  findGames: FindGames
+  findDesktop: FindDesktop
+} {
   const windows = loadWindowsApi()
   const programs = new Map(GAME_IDS.map((game) => [GAMES[game].process.toLowerCase(), game]))
 
-  return () =>
-    listProcesses().flatMap(({ name, processId }) => {
+  /** The programs that have had the window of a game. It can be gone for a moment. */
+  let recognized: number[] = []
+
+  function findGames() {
+    const games = listProcesses().flatMap(({ name, processId }) => {
       const game = programs.get(name.toLowerCase())
-      return game ? [{ game, processId, window: windows.findWindow(processId) }] : []
+      if (!game) return []
+      const window = windows.findWindow(processId)
+      const { title } = GAMES[game]
+      const isGame =
+        !title ||
+        recognized.includes(processId) ||
+        (window && title.test(windows.readTitle(window.handle)))
+      return isGame ? [{ game, processId, window }] : []
     })
+    recognized = games.map(({ processId }) => processId)
+    return games
+  }
+
+  function findDesktop(): GameWindow {
+    const screen = windows.findActiveScreen()
+    const { width, height } = screen
+    return { handle: 0, isMinimized: false, isActive: true, size: { width, height }, screen }
+  }
+
+  return { findGames, findDesktop }
 }
 
 interface Rect {
@@ -44,6 +68,7 @@ function loadWindowsApi() {
     right: 'int32_t',
     bottom: 'int32_t',
   })
+  koffi.struct('POINT', { x: 'int32_t', y: 'int32_t' })
   const monitorInfo = koffi.struct('MONITORINFOEXW', {
     cbSize: 'uint32_t',
     rcMonitor: rect,
@@ -73,6 +98,11 @@ function loadWindowsApi() {
   const monitorOf = user32.func(
     'intptr_t __stdcall MonitorFromWindow(intptr_t window, uint32_t flags)',
   )
+  const monitorAt = user32.func('intptr_t __stdcall MonitorFromPoint(POINT point, uint32_t flags)')
+  const mousePosition = user32.func('bool __stdcall GetCursorPos(_Out_ POINT *point)')
+  const windowTitle = user32.func(
+    'int __stdcall GetWindowTextW(intptr_t window, _Out_ void *title, int length)',
+  )
   const describeMonitor = user32.func(
     'bool __stdcall GetMonitorInfoW(intptr_t monitor, _Inout_ MONITORINFOEXW *info)',
   )
@@ -100,18 +130,39 @@ function loadWindowsApi() {
       if (area <= bestArea) continue
       bestArea = area
       const isActive = handle === activeWindow()
-      best = { handle, isMinimized: minimized, isActive, size, screen: findScreen(handle) }
+      best = {
+        handle,
+        isMinimized: minimized,
+        isActive,
+        size,
+        screen: describe(monitorOf(handle, NEAREST_MONITOR)),
+      }
     }
     return best
   }
 
-  function findScreen(window: number): GameWindow['screen'] {
+  /** The title that Windows has remembered. This doesn't ask the program itself. */
+  function readTitle(window: number): string {
+    const title = Buffer.alloc(1024)
+    const length = windowTitle(window, title, title.length / 2)
+    return title.toString('utf16le', 0, length * 2)
+  }
+
+  /** The screen that has the mouse on it. */
+  function findActiveScreen(): GameWindow['screen'] {
+    // Without a mouse, it is the main screen.
+    const mouse = { x: 0, y: 0 }
+    mousePosition(mouse)
+    return describe(monitorAt(mouse, NEAREST_MONITOR))
+  }
+
+  function describe(monitor: number): GameWindow['screen'] {
     const info = {
       cbSize: koffi.sizeof(monitorInfo),
       rcMonitor: { left: 0, top: 0, right: 1920, bottom: 1080 },
       szDevice: '',
     }
-    describeMonitor(monitorOf(window, NEAREST_MONITOR), info)
+    describeMonitor(monitor, info)
     const { left, top, right, bottom } = info.rcMonitor
     const output = Math.max(0, listDisplays().indexOf(info.szDevice))
     return { x: left, y: top, width: right - left, height: bottom - top, output }
@@ -129,5 +180,5 @@ function loadWindowsApi() {
     return names
   }
 
-  return { findWindow }
+  return { findWindow, readTitle, findActiveScreen }
 }

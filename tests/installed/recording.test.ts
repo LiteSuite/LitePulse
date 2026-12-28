@@ -13,6 +13,7 @@ import { TestApp } from '../e2e/testApp.ts'
 import { AimlabsHistory } from '../support/aimlabsHistory.ts'
 import { CounterStrike } from '../support/counterStrike.ts'
 import { usualGap } from '../support/ffmpeg.ts'
+import { MinecraftLog } from '../support/minecraftLog.ts'
 import { PATIENCE } from '../support/patience.ts'
 import { addPlace, addSteamGame } from '../support/steam.ts'
 import { PretendGame } from './pretendGame.ts'
@@ -153,7 +154,7 @@ it('leaves out black bars, but nothing of the game', async () => {
   await app.open()
   const recorder = app.page.getByRole('region', { name: 'Recorder' })
   // A 16:9 picture in a window this wide has bars of 427 pixels on both sides.
-  game.open(600)
+  game.open({ height: 600 })
   await recorder.getByRole('button', { name: 'Stop recording' }).waitFor()
   await setTimeout(10_000)
   // That is what can happen when the player goes to another window for a moment.
@@ -230,6 +231,58 @@ it('finds the tasks in Aimlabs, and loses no frames although it rarely looks', a
   expect(recording.events).toMatchObject([{ kind: 'task', name: 'Gridshot' }])
   const gap = await usualGap(app.ffmpeg, join(app.libraryFolder, recording.file), 1)
   expect(gap).toBeLessThan(0.08)
+})
+
+it('knows Minecraft by its window, and records the desktop without a game', async () => {
+  results = join('test-results', 'Minecraft')
+  const games = { minecraft: DEFAULT_GAME_SETTINGS.minecraft }
+  app = await TestApp.create({ games, maxHeight: 720, fps: 30, quality: 'small' })
+  app.home = join(app.folder, 'Zoë')
+  const log = new MinecraftLog(app.home)
+  log.start()
+  game = await PretendGame.create(app.folder, 60, [], 'minecraft')
+  await app.open()
+  const recorder = app.page.getByRole('region', { name: 'Recorder' })
+  const waiting = recorder.getByText('Waiting for Minecraft')
+  await waiting.waitFor()
+
+  // Something else that is written in Java.
+  game.open({ title: 'Prism Launcher' })
+  await setTimeout(8000)
+  expect(await waiting.count()).toBe(1)
+  const stopButton = recorder.getByRole('button', { name: 'Stop recording' })
+  await recorder.getByRole('button', { name: 'Record desktop' }).click()
+  await stopButton.waitFor()
+  await setTimeout(6000)
+  await takePicture('desktop')
+  await stopButton.click()
+  await waiting.waitFor()
+  await game.close()
+
+  game.open({ title: 'Minecraft* 1.21.4 - Singleplayer' })
+  await recorder.getByText(/Achievements\s*0/).waitFor()
+  await setTimeout(10_000)
+  log.chat('Steve_1 has made the advancement [Stone Age]')
+  await recorder.getByText(/Achievements\s*1/).waitFor()
+  await game.close()
+  await waiting.waitFor()
+
+  const { videos } = await app.state()
+  const recordings = videos.filter(({ kind }) => kind === 'recording')
+  expect(recordings.map(({ title }) => title)).toEqual(['Minecraft', 'Desktop'])
+  expect(recordings[0].events).toMatchObject([{ kind: 'achievement', name: 'Stone Age' }])
+  expect(videos.some(({ kind, title }) => kind === 'clip' && title === 'Stone Age')).toBe(true)
+  // It has all of the screen, with the window that was on it.
+  const desktop = join(app.libraryFolder, recordings[1].file)
+  const { width, height, duration } = await app.ffmpeg.probe(desktop)
+  expect([width, height]).toEqual([1280, 720])
+  expect(duration).toBeGreaterThan(4)
+  const middle = 'iw*0.1:ih*0.1:iw*0.1:ih*0.1'
+  const [recorded, played] = await Promise.all(
+    [desktop, game.match].map((it) => readPictures(it, 3, 1, middle, '1:1')),
+  )
+  console.log(`On the desktop: ${[...recorded]}, in the window: ${[...played]}`)
+  for (const [i, value] of recorded.entries()) expect(Math.abs(value - played[i])).toBeLessThan(40)
 })
 
 // This changes where Windows believes Steam to be, which nobody wants on a real computer.

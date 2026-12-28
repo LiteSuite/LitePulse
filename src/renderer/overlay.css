@@ -28,7 +28,7 @@ main {
   animation: appear 6s both;
 }
 
-main[data-message="clipped"] {
+main[data-message="done"] {
   animation-duration: 3s;
 }
 
@@ -38,7 +38,7 @@ svg {
   height: 36px;
 }
 
-main[data-message="clipped"] img,
+main[data-message="done"] img,
 main[data-message="recording"] svg {
   display: none;
 }

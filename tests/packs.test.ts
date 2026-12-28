@@ -37,6 +37,7 @@ describe('GamePacks', () => {
         tarkov: files[1],
         league: files[1],
         tft: files[1],
+        minecraft: files[1],
         aimlabs: files[1],
       },
       source: () => 'https://example.com/v1',

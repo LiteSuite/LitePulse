@@ -15,6 +15,8 @@ Pick the games you play and forget about it. LitePulse starts recording when you
 
 If something else is worth keeping, press `F8` to save the last 30 seconds. And since your whole match is recorded too, you can always go back and clip it later.
 
+Not playing? You can record your desktop too, with a button or `Ctrl+F8`.
+
 Copy a clip and paste it straight into Discord. If you'd rather not have Spotify in your videos, you can leave it out.
 
 Old videos make room for new ones, so your drive won't fill up. Star your favorites or sort them into folders, and they'll stay.
@@ -30,6 +32,7 @@ LitePulse doesn't change anything about how your game plays. There's no account,
 | Escape from Tarkov (beta) | Kills and deaths                            |
 | League of Legends (beta)  | Kills, deaths and assists                   |
 | Teamfight Tactics (beta)  | Won and lost rounds, and how the match ends |
+| Minecraft (beta)          | Achievements and deaths, in Java Edition    |
 | Aimlabs (beta)            | The start and end of each task              |
 
 More are on the way.
@@ -59,5 +62,7 @@ LitePulse isn't endorsed by Riot Games and doesn't reflect the views or opinions
 LitePulse isn't endorsed by or affiliated with Valve. Counter-Strike is a trademark of Valve Corporation.
 
 LitePulse isn't endorsed by or affiliated with Battlestate Games. Escape from Tarkov is a trademark of its owner.
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
 
 LitePulse isn't endorsed by or affiliated with Statespace. Aimlabs is a trademark of State Space Labs, Inc.

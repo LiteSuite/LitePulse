@@ -1,7 +1,7 @@
 import { Menu, type NativeImage, nativeImage, Tray } from 'electron'
 import waitingIcon from '../../resources/tray.png?asset'
 import recordingIcon from '../../resources/tray-recording.png?asset'
-import { GAMES } from '../shared/games.ts'
+import { nameOf } from '../shared/games.ts'
 import type { RecorderStatus } from '../shared/status.ts'
 
 export interface TrayActions {
@@ -9,6 +9,7 @@ export interface TrayActions {
   clip: () => void
   stop: () => void
   resume: () => void
+  recordDesktop: () => void
   quit: () => void
 }
 
@@ -16,7 +17,7 @@ export interface TrayActions {
 export class TrayIcon {
   private readonly tray: Tray
   private readonly actions: TrayActions
-  private state: RecorderStatus['state'] | undefined
+  private text: string | undefined
 
   constructor(actions: TrayActions) {
     this.actions = actions
@@ -25,13 +26,13 @@ export class TrayIcon {
   }
 
   update(status: RecorderStatus): void {
-    if (status.state === this.state) return
-    this.state = status.state
+    const text = describeStatus(status)
+    if (text === this.text) return
+    this.text = text
 
-    const { open, clip, stop, resume, quit } = this.actions
+    const { open, clip, stop, resume, recordDesktop, quit } = this.actions
     const isRecording = status.state === 'recording'
     const isPaused = status.state === 'paused'
-    const text = describeStatus(status)
     this.tray.setImage(loadIcon(isRecording ? recordingIcon : waitingIcon))
     this.tray.setToolTip(`LitePulse: ${text}`)
     this.tray.setContextMenu(
@@ -42,6 +43,7 @@ export class TrayIcon {
         { label: 'Clip now', click: clip, visible: isRecording },
         { label: 'Stop recording', click: stop, visible: isRecording || isPaused },
         { label: 'Start recording', click: resume, visible: status.state === 'stopped' },
+        { label: 'Record desktop', click: recordDesktop, visible: canRecord(status) },
         { type: 'separator' },
         { label: 'Quit', click: quit },
       ]),
@@ -49,13 +51,17 @@ export class TrayIcon {
   }
 }
 
+/** Whether nothing is recorded at the moment. */
+const canRecord = ({ state }: RecorderStatus) =>
+  state === 'waiting' || state === 'stopped' || state === 'saving'
+
 function describeStatus(status: RecorderStatus): string {
   switch (status.state) {
     case 'waiting':
       return 'Waiting for a game'
     case 'starting':
     case 'recording':
-      return `Recording ${GAMES[status.game].name}`
+      return `Recording ${status.game ? nameOf(status.game) : 'your desktop'}`
     case 'paused':
       return "Paused while you're away"
     case 'stopped':

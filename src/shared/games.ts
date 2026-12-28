@@ -1,7 +1,15 @@
 import type { GameEventKind } from './events.ts'
 
 /** The games that LitePulse supports. The player downloads what is needed for each of them. */
-export const GAME_IDS = ['valorant', 'cs2', 'tarkov', 'league', 'tft', 'aimlabs'] as const
+export const GAME_IDS = [
+  'valorant',
+  'cs2',
+  'tarkov',
+  'league',
+  'tft',
+  'minecraft',
+  'aimlabs',
+] as const
 
 export type GameId = (typeof GAME_IDS)[number]
 
@@ -11,8 +19,12 @@ export interface Game {
   nickname?: string
   /** The program that runs while the game is open. */
   process: string
+  /** What the title of its window looks like, if other programs run under the same name. */
+  title?: RegExp
   /** The program in its folder that starts it, and has its icon. */
   starter: string
+  /** What Windows calls the program that starts it, if that isn't the name of the game. */
+  launcher?: string
   /** What Riot calls the game in its own files. */
   riotId?: string
   /** The number of the game on Steam, if it is there. */
@@ -112,6 +124,24 @@ export const GAMES: Record<GameId, Game> = {
     overlayCorner: 'top left',
     notice: RIOT_NOTICE,
   },
+  minecraft: {
+    name: 'Minecraft',
+    nickname: 'Java Edition',
+    // Runs everything that is written in Java, such as servers and some of the launchers.
+    process: 'javaw.exe',
+    title: /^(?!Minecraft (server|launcher)\b).*\bMinecraft\b|^(Lunar|Badlion) Client\b/i,
+    starter: 'MinecraftLauncher.exe',
+    launcher: 'Minecraft Launcher',
+    isBeta: true,
+    detects: ['achievement', 'death'],
+    finds: 'achievements and deaths',
+    hint: 'Works with Java Edition, as long as the game is in English',
+    counts: { Achievements: ['achievement'], Deaths: ['death'] },
+    hasHeadshots: false,
+    overlayCorner: 'bottom right',
+    notice:
+      'NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.',
+  },
   aimlabs: {
     name: 'Aimlabs',
     nickname: 'Aim Lab',
@@ -128,3 +158,6 @@ export const GAMES: Record<GameId, Game> = {
       "LitePulse isn't endorsed by or affiliated with Statespace. Aimlabs is a trademark of State Space Labs, Inc.",
   },
 }
+
+/** What a video is called at first. Without a game, it shows the desktop. */
+export const nameOf = (game?: GameId) => (game ? GAMES[game].name : 'Desktop')

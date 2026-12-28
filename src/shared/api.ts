@@ -15,6 +15,8 @@ export interface SavingVideo extends Video {
   progress: number
 }
 
+export type HotkeyName = 'clip' | 'desktop'
+
 /** Everything the window shows. It is sent again whenever something changes. */
 export interface AppState {
   version: string
@@ -40,8 +42,8 @@ export interface AppState {
   libraryProblem?: string
   /** Whether a screen is wider than 16:9. Some games leave its sides black. */
   hasWideScreen: boolean
-  /** Another program already uses the clip hotkey. */
-  isHotkeyTaken: boolean
+  /** The hotkeys that something else already uses. */
+  takenHotkeys: HotkeyName[]
   /** Left out until the app has found out what this computer can do. */
   encoder?: { name: string; isHardware: boolean }
 }
@@ -100,6 +102,8 @@ export interface Api {
   clipNow(): void
   stopRecording(): void
   resumeRecording(): void
+  /** Records the whole screen until `stopRecording`. Doesn't interrupt the recording of a game. */
+  recordDesktop(): void
 }
 
 export interface VideoChanges {

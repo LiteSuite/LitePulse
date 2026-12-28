@@ -1,15 +1,15 @@
 import type { GameEventKind } from './events.ts'
 import type { GameId } from './games.ts'
 
-/** What the recorder is doing. */
+/** What the recorder is doing. Without a game, it records the desktop. */
 export type RecorderStatus = { problem?: string } & (
   | { state: 'waiting' }
   /** The player stopped the recording, so the running game is left alone. */
   | { state: 'stopped'; game: GameId }
-  | { state: 'starting'; game: GameId }
+  | { state: 'starting'; game?: GameId }
   | {
       state: 'recording'
-      game: GameId
+      game?: GameId
       /** Milliseconds since 1970. */
       since: number
       /** What has happened so far. Leaves out what never did. */
@@ -17,7 +17,7 @@ export type RecorderStatus = { problem?: string } & (
       clips: number
     }
   /** The player is away. The recording goes on once they are back. */
-  | { state: 'paused'; game: GameId }
+  | { state: 'paused'; game?: GameId }
   /** The game is over and the last clips are being made. */
   | { state: 'saving' }
 )
