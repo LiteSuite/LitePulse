@@ -8,8 +8,6 @@ import { captureArgs } from '../../src/main/ffmpeg/capture.ts'
 import { SOFTWARE_ENCODER } from '../../src/main/ffmpeg/encoders.ts'
 import { Ffmpeg } from '../../src/main/ffmpeg/ffmpeg.ts'
 import { findRows } from '../../src/main/games/valorant/killFeed.ts'
-import { createGameFinder } from '../../src/main/windows/findGame.ts'
-import { createProcessList } from '../../src/main/windows/processes.ts'
 import { DEFAULT_GAME_SETTINGS, type Settings } from '../../src/shared/settings.ts'
 import { TestApp } from '../e2e/testApp.ts'
 import { AimlabsHistory } from '../support/aimlabsHistory.ts'
@@ -18,7 +16,7 @@ import { usualGap } from '../support/ffmpeg.ts'
 import { MinecraftLog } from '../support/minecraftLog.ts'
 import { PATIENCE } from '../support/patience.ts'
 import { addPlace, addSteamGame } from '../support/steam.ts'
-import { activeTitle, PretendGame } from './pretendGame.ts'
+import { PretendGame } from './pretendGame.ts'
 
 /**
  * These are the only tests of how the app finds a game and captures it, because neither
@@ -154,19 +152,12 @@ it('keeps the game in the middle when its window gets another shape', async () =
   app = await TestApp.create({ games, ...settings })
   const rows = [{ at: 6, killer: 'me', victim: 'enemy' }] as const
   game = await PretendGame.create(app.folder, 60, [...rows])
-  process.env.LITEPULSE_TRACE = '1'
   await app.open()
   const recorder = app.page.getByRole('region', { name: 'Recorder' })
-  game.open()
+  game.open({ width: 1280, height: 720, hasFrame: true })
   await recorder.getByText(/Kills\s*1/).waitFor({ timeout: 60_000 * PATIENCE })
-  await game.activate()
   game.resize(1920, 540)
-  const { findGames } = createGameFinder(createProcessList())
-  for (let i = 0; i < 15; i++) {
-    console.log(`Seen: ${new Date().toISOString()} ${JSON.stringify(findGames())}`)
-    await setTimeout(1000)
-  }
-  expect(activeTitle()).toBe('Pretend game')
+  await setTimeout(15_000)
   await game.close()
   await recorder.getByText('Waiting for VALORANT').waitFor()
 
@@ -178,7 +169,7 @@ it('keeps the game in the middle when its window gets another shape', async () =
   const file = join(app.libraryFolder, name)
   const { width, height } = await app.ffmpeg.probe(file)
   expect([width, height]).toEqual([1280, 720])
-  // The window has half of the height, so there is nothing in the quarters above and below it.
+  // The window is much wider now, so there is nothing in the quarters above and below it.
   const brightness = async (crop: string) =>
     Math.max(...(await readPictures(file, duration - 4, 1, crop, '4:4')))
   expect(await brightness('iw:ih*0.23:0:0')).toBeLessThan(12)

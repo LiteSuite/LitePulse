@@ -256,11 +256,6 @@ export class RecordingService {
       if (running) this.problem = undefined
       this.options.onStatus()
     }
-    if (this.current && process.env.LITEPULSE_TRACE) {
-      const { log } = await this.options.tools()
-      const { misses, resized } = this.current
-      log?.(`Look: ${JSON.stringify({ games, misses, resized })}`)
-    }
     if (this.current && this.hasEnded(this.current, running)) this.finish()
     if (this.current && running) await this.noteWindow(this.current, running)
     if (this.current && running) await this.followWindow(this.current, running)
