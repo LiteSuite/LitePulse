@@ -122,6 +122,8 @@ export class RecordingService {
         misses: number
         /** For how many looks it has had another size. */
         resized: number
+        /** What the log says about it. */
+        noted: string
       }
     | undefined
   /** The recordings that have ended, until they are safely in the library. */
@@ -255,6 +257,7 @@ export class RecordingService {
       this.options.onStatus()
     }
     if (this.current && this.hasEnded(this.current, running)) this.finish()
+    if (this.current && running) await this.noteWindow(this.current, running)
     if (this.current && running) await this.followWindow(this.current, running)
     if (this.current && running) await this.followPlayer(this.current, running)
     if (this.current && Date.now() >= this.storageCheckAt) await this.checkStorage()
@@ -291,6 +294,18 @@ export class RecordingService {
     if (age < EARLY_END && (current.isCropped || !isThere)) return true
     const { events } = current.recording
     return age < START_OVER && events.length === 0 && hasNewShape(current, window)
+  }
+
+  /** Writes down what becomes of the window, to find out why a recording looks odd. */
+  private async noteWindow(
+    current: NonNullable<typeof this.current>,
+    { window }: RunningGame,
+  ): Promise<void> {
+    const now = describe(window)
+    if (now === current.noted) return
+    current.noted = now
+    const { log } = await this.options.tools()
+    log?.(`The window of ${nameOf(current.recording.game)}: ${now}`)
   }
 
   /**
@@ -440,8 +455,10 @@ export class RecordingService {
       })
       const now = Date.now()
       const counts = { failures: 0, misses: 0, resized: 0 }
+      const noted = describe(window)
       const times = { startedAt: now, activeAt: now }
-      this.current = { recording, processId, window, source, isCropped, ...times, ...counts }
+      const running = { recording, processId, window, source, isCropped, noted }
+      this.current = { ...running, ...times, ...counts }
       this.problem = undefined
       if (!launch.hasStarted && !launch.isStopped) onStarted(game, window)
       launch.hasStarted = true
@@ -524,6 +541,13 @@ function hasNewShape(picture: Picture, window: GameWindow): boolean {
   const before = pictureInside(picture, picture.window)
   const after = pictureInside(picture, window)
   return before?.width !== after?.width || before?.height !== after?.height
+}
+
+function describe(window: GameWindow | undefined): string {
+  if (!window) return 'gone'
+  const { size, isMinimized, isActive } = window
+  if (isMinimized) return 'minimized'
+  return `${size.width}x${size.height}${isActive ? '' : ', in the background'}`
 }
 
 function newLaunch(running?: RunningGame): Launch {
