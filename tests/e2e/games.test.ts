@@ -45,7 +45,17 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
     await app.open()
     const { page } = app
     await recorder().getByText('No games yet').waitFor()
-    await page.getByRole('button', { name: 'Choose games' }).click()
+    const popup = page.getByRole('dialog', { name: 'Which games do you play?' })
+    await popup.getByRole('button', { name: 'Not now' }).click()
+    await popup.waitFor({ state: 'detached' })
+    await page.getByRole('button', { name: 'Choose games' }).waitFor()
+
+    // It comes back the next time, for as long as there are no games.
+    await page.reload()
+    const goToGames = popup.getByRole('button', { name: 'Go to games' })
+    await expect.poll(() => goToGames.evaluate((it) => it === document.activeElement)).toBe(true)
+    await goToGames.click()
+    await popup.waitFor({ state: 'detached' })
     expect(await list()).toEqual([
       'Download the games you want LitePulse to record',
       ...[
@@ -122,7 +132,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
     const lastPlayed = { valorant: Date.now() - DAY, league: Date.now() - 3 * DAY }
     app = await TestApp.create({ lastPlayed, games: {} })
     await app.open()
-    await openGames()
+    await app.page.getByRole('button', { name: 'Go to games' }).click()
     const valorant = ['VALORANT', 'Last played yesterday']
     const league = (day: string) => ['League of Legends Beta', `Last played ${day}`]
     expect((await list()).slice(1)).toEqual([

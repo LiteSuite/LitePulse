@@ -4,6 +4,7 @@ import styles from './App.module.css'
 import { showToast } from './components/toasts.tsx'
 import { EditorPage } from './editor/EditorPage.tsx'
 import { GamesPage } from './games/GamesPage.tsx'
+import { NoGamesDialog } from './games/NoGamesDialog.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { keyOf, type Page, Rail } from './Rail.tsx'
 import { SettingsPage } from './settings/SettingsPage.tsx'
@@ -54,6 +55,7 @@ export function App() {
             )}
           </main>
           <Version />
+          <NoGamesDialog onOpenGames={() => setPage('games')} />
         </div>
       </Activity>
     </>

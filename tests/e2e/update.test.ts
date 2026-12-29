@@ -92,6 +92,7 @@ describe.skipIf(!hasFfmpeg)('updates', () => {
   it('leaves it to the player to look for new versions', async () => {
     await start('0.0.1', { autoUpdate: false, games: {} })
     await app.open()
+    await app.page.getByRole('button', { name: 'Not now' }).click()
     const { version } = await app.state()
     await app.page.getByText(`v${version}`, { exact: true }).waitFor()
     const button = app.page.getByRole('button', { name: 'Check for updates' })
