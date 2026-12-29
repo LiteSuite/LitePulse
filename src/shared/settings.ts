@@ -41,6 +41,9 @@ const perGame = <Value extends z.ZodType>(value: Value) =>
     valorant: value.optional(),
     cs2: value.optional(),
     tarkov: value.optional(),
+    overwatch: value.optional(),
+    siege: value.optional(),
+    fortnite: value.optional(),
     league: value.optional(),
     tft: value.optional(),
     minecraft: value.optional(),
@@ -107,8 +110,11 @@ export type GameSettings = z.infer<typeof gameSchema>
 export const DEFAULT_GAME_SETTINGS: Record<GameId, GameSettings> = {
   valorant: gameSchema.parse({}),
   cs2: gameSchema.parse({}),
-  // There are only a few kills in a raid, and often one at a time.
+  // There are only a few kills in a raid, and often one at a time. It's the same in Fortnite.
   tarkov: gameSchema.parse({ autoClip: { minKills: 1 } }),
+  overwatch: gameSchema.parse({}),
+  siege: gameSchema.parse({}),
+  fortnite: gameSchema.parse({ autoClip: { minKills: 1 } }),
   league: gameSchema.parse({}),
   tft: gameSchema.parse({}),
   // There is nothing else to clip but achievements, and some deaths are worth it.

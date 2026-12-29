@@ -30,6 +30,9 @@ LitePulse doesn't change anything about how your game plays. There's no account,
 | VALORANT                  | Kills, deaths and assists                   |
 | Counter-Strike 2 (beta)   | Kills, deaths and assists                   |
 | Escape from Tarkov (beta) | Kills and deaths                            |
+| Overwatch (beta)          | Kills, deaths and assists                   |
+| Rainbow Six Siege (beta)  | Kills, deaths and assists                   |
+| Fortnite (beta)           | Kills and deaths                            |
 | League of Legends (beta)  | Kills, deaths and assists                   |
 | Teamfight Tactics (beta)  | Won and lost rounds, and how the match ends |
 | Minecraft (beta)          | Achievements and deaths, in Java Edition    |
@@ -62,6 +65,12 @@ LitePulse isn't endorsed by Riot Games and doesn't reflect the views or opinions
 LitePulse isn't endorsed by or affiliated with Valve. Counter-Strike is a trademark of Valve Corporation.
 
 LitePulse isn't endorsed by or affiliated with Battlestate Games. Escape from Tarkov is a trademark of its owner.
+
+LitePulse isn't endorsed by or affiliated with Blizzard Entertainment. Overwatch is a trademark of Blizzard Entertainment, Inc.
+
+LitePulse isn't endorsed by or affiliated with Ubisoft. Tom Clancy's Rainbow Six Siege is a trademark of Ubisoft Entertainment.
+
+LitePulse isn't endorsed by or affiliated with Epic Games. Fortnite is a trademark of Epic Games, Inc.
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
 

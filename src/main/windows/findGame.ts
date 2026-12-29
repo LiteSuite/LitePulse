@@ -22,7 +22,12 @@ export function createGameFinder(listProcesses: () => Process[]): {
   findDesktop: FindDesktop
 } {
   const windows = loadWindowsApi()
-  const programs = new Map(GAME_IDS.map((game) => [GAMES[game].process.toLowerCase(), game]))
+  const programs = new Map(
+    GAME_IDS.flatMap((game) => {
+      const { process, otherProcesses = [] } = GAMES[game]
+      return [process, ...otherProcesses].map((name) => [name.toLowerCase(), game] as const)
+    }),
+  )
 
   /** The programs that have had the window of a game. It can be gone for a moment. */
   let recognized: number[] = []

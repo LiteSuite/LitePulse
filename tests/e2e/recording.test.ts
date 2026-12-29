@@ -7,7 +7,7 @@ import { DEFAULT_GAME_SETTINGS } from '../../src/shared/settings.ts'
 import { AimlabsHistory } from '../support/aimlabsHistory.ts'
 import { CounterStrike } from '../support/counterStrike.ts'
 import { Discord, discordAddress } from '../support/discord.ts'
-import { hasFfmpeg, makeMatch, makeRounds } from '../support/ffmpeg.ts'
+import { hasFfmpeg, makeFortnite, makeMatch, makeRounds } from '../support/ffmpeg.ts'
 import { LeagueServer, PLAYER } from '../support/leagueServer.ts'
 import { MinecraftLog } from '../support/minecraftLog.ts'
 import { PATIENCE } from '../support/patience.ts'
@@ -232,6 +232,27 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     } finally {
       await discord.close()
     }
+  })
+
+  it('counts eliminations in Fortnite', async () => {
+    const video = join(app.folder, 'fortnite.mp4')
+    await makeFortnite(video, 40, [
+      { from: 0, kills: 0, hasTeam: true },
+      { from: 6, kills: 1, hasTeam: true },
+      { from: 10, kills: 2, hasTeam: true },
+      { from: 14, hasBars: true },
+    ])
+    await app.open()
+    await openGame('fortnite', video)
+    await recorder()
+      .getByText(/Kills\s*2/)
+      .waitFor({ timeout: 60_000 * PATIENCE })
+    await recorder()
+      .getByText(/Deaths\s*1/)
+      .waitFor({ timeout: 60_000 * PATIENCE })
+    await closeGame()
+    await app.page.getByRole('button', { name: 'Recordings' }).click()
+    await app.page.getByRole('img', { name: '2 kills, 1 death' }).waitFor()
   })
 
   it('counts rounds in Teamfight Tactics, and clips the end of the match', async () => {

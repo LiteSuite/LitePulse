@@ -1,12 +1,15 @@
 import {
   Backpack,
   Bomb,
+  BrickWall,
   Crosshair,
   Hexagon,
   type LucideIcon,
   Pickaxe,
+  ShieldHalf,
   Swords,
   Target,
+  Umbrella,
 } from 'lucide-react'
 import type { GameId } from '../../shared/games.ts'
 import { ProgramIcon } from './ProgramIcon.tsx'
@@ -16,6 +19,9 @@ const DRAWN: Record<GameId, LucideIcon> = {
   valorant: Crosshair,
   cs2: Bomb,
   tarkov: Backpack,
+  overwatch: ShieldHalf,
+  siege: BrickWall,
+  fortnite: Umbrella,
   league: Swords,
   tft: Hexagon,
   minecraft: Pickaxe,

@@ -5,6 +5,9 @@ export const GAME_IDS = [
   'valorant',
   'cs2',
   'tarkov',
+  'overwatch',
+  'siege',
+  'fortnite',
   'league',
   'tft',
   'minecraft',
@@ -19,6 +22,8 @@ export interface Game {
   nickname?: string
   /** The program that runs while the game is open. */
   process: string
+  /** What that is called with other settings for the graphics. */
+  otherProcesses?: string[]
   /** What the title of its window looks like, if other programs run under the same name. */
   title?: RegExp
   /** The program in its folder that starts it, and has its icon. */
@@ -95,6 +100,51 @@ export const GAMES: Record<GameId, Game> = {
     overlayCorner: 'bottom right',
     notice:
       "LitePulse isn't endorsed by or affiliated with Battlestate Games. Escape from Tarkov is a trademark of its owner.",
+  },
+  overwatch: {
+    name: 'Overwatch',
+    nickname: 'Overwatch 2',
+    process: 'Overwatch.exe',
+    starter: 'Overwatch Launcher.exe',
+    steamId: 2357570,
+    isBeta: true,
+    detects: ['kill', 'death', 'assist'],
+    finds: 'kills, deaths and assists',
+    counts: { Kills: ['kill'], Deaths: ['death'] },
+    hasHeadshots: false,
+    overlayCorner: 'bottom right',
+    notice:
+      "LitePulse isn't endorsed by or affiliated with Blizzard Entertainment. Overwatch is a trademark of Blizzard Entertainment, Inc.",
+  },
+  siege: {
+    name: 'Rainbow Six Siege',
+    nickname: 'R6',
+    process: 'RainbowSix.exe',
+    otherProcesses: ['RainbowSix_DX11.exe', 'RainbowSix_Vulkan.exe'],
+    starter: 'RainbowSix.exe',
+    launcher: "Tom Clancy's Rainbow Six Siege",
+    steamId: 359550,
+    isBeta: true,
+    detects: ['kill', 'death', 'assist'],
+    finds: 'kills, deaths and assists',
+    counts: { Kills: ['kill'], Deaths: ['death'] },
+    hasHeadshots: false,
+    overlayCorner: 'bottom right',
+    notice:
+      "LitePulse isn't endorsed by or affiliated with Ubisoft. Tom Clancy's Rainbow Six Siege is a trademark of Ubisoft Entertainment.",
+  },
+  fortnite: {
+    name: 'Fortnite',
+    process: 'FortniteClient-Win64-Shipping.exe',
+    starter: 'FortniteGame/Binaries/Win64/FortniteClient-Win64-Shipping.exe',
+    isBeta: true,
+    detects: ['kill', 'death'],
+    finds: 'kills and deaths',
+    counts: { Kills: ['kill'], Deaths: ['death'] },
+    hasHeadshots: false,
+    overlayCorner: 'top left',
+    notice:
+      "LitePulse isn't endorsed by or affiliated with Epic Games. Fortnite is a trademark of Epic Games, Inc.",
   },
   league: {
     name: 'League of Legends',

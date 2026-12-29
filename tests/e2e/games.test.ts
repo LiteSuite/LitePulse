@@ -19,6 +19,9 @@ const AIMLABS = ['Aimlabs Beta', 'Finds the start and end of each task', 'Downlo
 const COUNTER_STRIKE = ['Counter-Strike 2 Beta', FINDS, 'Download']
 const TARKOV = ['Escape from Tarkov Beta', 'Finds kills and deaths', 'Download']
 const MINECRAFT = ['Minecraft Beta', 'Finds achievements and deaths', 'Download']
+const FORTNITE = ['Fortnite Beta', 'Finds kills and deaths', 'Download']
+const OVERWATCH = ['Overwatch Beta', FINDS, 'Download']
+const SIEGE = ['Rainbow Six Siege Beta', FINDS, 'Download']
 const LEAGUE = ['League of Legends Beta', FINDS, 'Download']
 
 describe.skipIf(!hasFfmpeg)('the games', () => {
@@ -45,7 +48,18 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
     await page.getByRole('button', { name: 'Choose games' }).click()
     expect(await list()).toEqual([
       'Download the games you want LitePulse to record',
-      ...['All games', ...AIMLABS, ...COUNTER_STRIKE, ...TARKOV, ...LEAGUE, ...MINECRAFT, ...TFT],
+      ...[
+        'All games',
+        ...AIMLABS,
+        ...COUNTER_STRIKE,
+        ...TARKOV,
+        ...FORTNITE,
+        ...LEAGUE,
+        ...MINECRAFT,
+        ...OVERWATCH,
+        ...SIEGE,
+        ...TFT,
+      ],
       ...['VALORANT', FINDS, 'Download'],
     ])
     expect(await files()).toEqual([])
@@ -71,8 +85,11 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       ...AIMLABS,
       ...COUNTER_STRIKE,
       ...TARKOV,
+      ...FORTNITE,
       ...LEAGUE,
       ...MINECRAFT,
+      ...OVERWATCH,
+      ...SIEGE,
       ...TFT,
     ]
     await expect.poll(list).toEqual(['Downloaded', 'VALORANT', FINDS, ...more])
@@ -90,6 +107,8 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       ['cs2', 'More games', ...COUNTER_STRIKE],
       ['counterstrike', 'More games', ...COUNTER_STRIKE],
       ['eft', 'More games', ...TARKOV],
+      ['overwatch 2', 'More games', ...OVERWATCH],
+      ['r6', 'More games', ...SIEGE],
       ['valo', 'Downloaded', 'VALORANT', FINDS],
     ]) {
       await search.fill(text)
@@ -108,7 +127,17 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
     const league = (day: string) => ['League of Legends Beta', `Last played ${day}`]
     expect((await list()).slice(1)).toEqual([
       ...['Recently played', ...valorant, 'Download', ...league('3 days ago'), 'Download'],
-      ...['More games', ...AIMLABS, ...COUNTER_STRIKE, ...TARKOV, ...MINECRAFT, ...TFT],
+      ...[
+        'More games',
+        ...AIMLABS,
+        ...COUNTER_STRIKE,
+        ...TARKOV,
+        ...FORTNITE,
+        ...MINECRAFT,
+        ...OVERWATCH,
+        ...SIEGE,
+        ...TFT,
+      ],
     ])
 
     // It counts as played whether LitePulse records it or not.
@@ -120,7 +149,17 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       await app.page.getByRole('button', { name: `Download ${name}` }).waitFor({ state: 'hidden' })
     }
     const downloaded = ['Downloaded', ...league('today'), ...valorant]
-    const more = ['More games', ...AIMLABS, ...COUNTER_STRIKE, ...TARKOV, ...MINECRAFT, ...TFT]
+    const more = [
+      'More games',
+      ...AIMLABS,
+      ...COUNTER_STRIKE,
+      ...TARKOV,
+      ...FORTNITE,
+      ...MINECRAFT,
+      ...OVERWATCH,
+      ...SIEGE,
+      ...TFT,
+    ]
     await expect.poll(list).toEqual([...downloaded, ...more])
   })
 

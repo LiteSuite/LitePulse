@@ -3,10 +3,12 @@ import { once } from 'node:events'
 import type { Ffmpeg } from '../../src/main/ffmpeg/ffmpeg.ts'
 import { ffmpegPath } from '../../src/main/ffmpeg/path.ts'
 import type { RgbImage, View } from '../../src/main/games/detector.ts'
+import fortnite from '../../src/main/games/fortnite/index.ts'
 import tarkov from '../../src/main/games/tarkov/index.ts'
 import tft from '../../src/main/games/tft/index.ts'
 import valorant from '../../src/main/games/valorant/index.ts'
 import { drawFeed, type FeedRow } from './feed.ts'
+import { drawFortnite, type FortnitePage } from './fortnite.ts'
 import { drawPlayerList, type ListScene } from './playerList.ts'
 import { drawRaid, type RaidPage } from './raid.ts'
 
@@ -53,6 +55,19 @@ export function makeRaid(
     return drawRaid(scene, time)
   }
   return makeVideo(file, seconds, 720, tarkov.view, draw)
+}
+
+/** The same for a match of Fortnite. */
+export function makeFortnite(
+  file: string,
+  seconds: number,
+  scenes: Array<FortnitePage & { from: number }>,
+): Promise<void> {
+  const draw = (time: number) => {
+    const scene = scenes.findLast(({ from }) => time >= from) ?? scenes[0]
+    return drawFortnite(scene, time)
+  }
+  return makeVideo(file, seconds, 720, fortnite.view, draw)
 }
 
 /** How many pictures of the part that a detector looks at there are in a second. */
