@@ -60,7 +60,7 @@ it('uses little of the processor and the memory', async () => {
 
   expect(waiting.cpu).toBeLessThan(5)
   expect(open.cpu).toBeLessThan(5)
-  expect(open.memory).toBeLessThan(400)
+  expect(open.memory).toBeLessThan(260)
   // Nothing of the window stays behind.
   expect(closed.memory).toBeLessThan(waiting.memory + 40)
   expect(recording.cpu).toBeLessThan(30)

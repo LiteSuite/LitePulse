@@ -267,8 +267,9 @@ describe.skipIf(!hasFfmpeg)('the library', () => {
     await app.open()
     const { page } = app
     const shown = () => page.locator('main').getByRole('listitem').count()
-    await clip('Clip 1').first().waitFor()
-    expect(await shown()).toBe(60)
+    // The first ones are there before the app has read the rest.
+    await page.getByRole('button', { name: 'Clips 150', exact: true }).waitFor()
+    await expect.poll(shown).toBe(60)
 
     // Even the ones that aren't there yet are selected.
     await page.getByRole('button', { name: 'Select', exact: true }).click()
