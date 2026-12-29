@@ -147,7 +147,7 @@ it.each<[Settings['captureMethod'], Settings['maxHeight']]>([
 
 it('keeps the game in the middle when its window gets another shape', async () => {
   results = join('test-results', 'other shape')
-  const games = { valorant: DEFAULT_GAME_SETTINGS.valorant }
+  const games = { valorant: { ...DEFAULT_GAME_SETTINGS.valorant, cropSides: false } }
   const settings = { captureMethod: 'window', maxHeight: 720, fps: 60, quality: 'small' } as const
   app = await TestApp.create({ games, ...settings })
   const rows = [{ at: 6, killer: 'me', victim: 'enemy' }] as const

@@ -72,10 +72,10 @@ export function GameSettings({ game, settings, onClose }: GameSettingsProps) {
           value={settings.pauseWhenIdle}
           onChange={(pauseWhenIdle) => set({ pauseWhenIdle })}
         />
-        {(hasWideScreen || settings.cropSides) && (
+        {hasWideScreen && (
           <SwitchRow
             title="Remove black bars"
-            hint={`If ${name} has black bars on the left and right of your screen, this keeps them out of your videos`}
+            hint={`Keeps the bars on the left and right out of your videos. Turn off if ${name} fills your whole screen.`}
             value={settings.cropSides}
             onChange={(cropSides) => set({ cropSides })}
           />

@@ -301,10 +301,12 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
   const OTHER_SIZE = { width: 640, height: 360 }
   const WIDE = { width: 1920, height: 540 }
 
-  it.concurrent('goes on when the window gets another size', async () => {
+  it.concurrent('goes on when the window gets another size later on', async () => {
     const { world, service, reach } = await watch('size', () => match)
     world.running = resized(700, SIZE)
     await reach('recording')
+    // Sooner, it would start over with the real size.
+    await sleep(10_500)
     world.running = resized(700, OTHER_SIZE)
     await sleep(9000)
     expect(world.starts).toBe(1)
@@ -349,16 +351,16 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     await reach('recording')
     world.running = resized(701, { width: 0, height: 0 }, true, true)
     await sleep(2500)
-    world.running = resized(701, OTHER_SIZE, false)
+    world.running = resized(701, WIDE, false)
     await sleep(7000)
     // The game can be a little late to get its size back.
-    world.running = resized(701, OTHER_SIZE)
+    world.running = resized(701, WIDE)
     await sleep(2500)
     world.running = resized(701, SIZE)
     await sleep(2500)
     expect(world.starts).toBe(1)
 
-    world.running = resized(701, OTHER_SIZE)
+    world.running = resized(701, WIDE)
     await vi.waitFor(() => expect(world.starts).toBe(2), { timeout: 15_000 })
     await reach('recording')
     await sleep(2000)
@@ -418,7 +420,7 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     await reach('recording')
     world.running = resized(802, { width: 0, height: 0 }, false, true)
     await reach('paused')
-    world.running = resized(802, OTHER_SIZE)
+    world.running = resized(802, WIDE)
     await sleep(2500)
     expect(service.status.state).toBe('paused')
     world.running = resized(802, SIZE)

@@ -310,7 +310,7 @@ export class RecordingService {
 
   /**
    * Pauses the recording while the game has no window, and finds the new one afterwards. It also
-   * does that if the window gets another shape, or any new size if the sides are cut off.
+   * does that if the window gets another shape, or if more or less of its sides has to go.
    */
   private async followWindow(
     current: NonNullable<typeof this.current>,
@@ -319,8 +319,7 @@ export class RecordingService {
     const { recording } = current
     const isGone = current.misses >= MISSED_LOOKS
     const isResized = current.resized >= RESIZED_LOOKS
-    const isOutdated = window && (current.isCropped || hasNewShape(current, window))
-    if (!isGone && !(isResized && isOutdated)) return
+    if (!isGone && !(isResized && window && isOutdated(current, window))) return
     if (!recording.isPaused) {
       await this.pause(current, isGone ? 'its window is gone' : 'its window has a new size')
     }
@@ -402,7 +401,7 @@ export class RecordingService {
     if (isAway && !recording.isPaused) return recording.pause(activeAt)
     if (isAway || !recording.isPaused || !window || window.isMinimized) return
     // The game may not have its size back yet, see `RESIZED_LOOKS`.
-    if (current.isCropped && current.resized > 0) return
+    if (current.resized > 0 && isOutdated(current, window)) return
     if (window.handle !== current.window.handle || this.current !== current) return
 
     const { launch } = this
@@ -541,6 +540,13 @@ function hasNewShape(picture: Picture, window: GameWindow): boolean {
   const before = pictureInside(picture, picture.window)
   const after = pictureInside(picture, window)
   return before?.width !== after?.width || before?.height !== after?.height
+}
+
+/** Whether what is recorded of the window has to change, now that it has another size. */
+function isOutdated(picture: Picture, window: GameWindow): boolean {
+  const { size } = picture.window
+  const hasOtherSides = picture.isCropped && sidesOf(window.size) !== sidesOf(size)
+  return hasOtherSides || hasNewShape(picture, window)
 }
 
 function describe(window: GameWindow | undefined): string {

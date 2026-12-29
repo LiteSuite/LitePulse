@@ -209,7 +209,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
     ])
   })
 
-  it('can have black bars cut off, but only on a wide screen', async () => {
+  it('have their black bars cut off, with a switch for it on a wide screen', async () => {
     app = await TestApp.create()
     await app.open()
     await openGames()
@@ -224,8 +224,12 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
     })
     // Any change brings the news to the window.
     await app.page.getByLabel('Keep full recordings').click()
-    await crop.check()
-    await expect.poll(async () => (await app.state()).settings.games.valorant?.cropSides).toBe(true)
+    await crop.waitFor()
+    expect(await crop.isChecked()).toBe(true)
+    await crop.uncheck()
+    await expect
+      .poll(async () => (await app.state()).settings.games.valorant?.cropSides)
+      .toBe(false)
   })
 
   it('can be removed, but their videos stay', async () => {

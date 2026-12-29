@@ -34,7 +34,7 @@ const gameSchema = z.object({
   /** Leaves out the time when the player is away. */
   pauseWhenIdle: z.boolean().default(true),
   /** Leaves out what is left and right of a 16:9 picture in the middle of a wider screen. */
-  cropSides: z.boolean().default(false),
+  cropSides: z.boolean().default(true),
   autoClip: autoClipSchema.prefault({}),
 })
 
