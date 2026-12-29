@@ -1,5 +1,16 @@
 import { spawn } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import {
+  copyFile,
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  truncate,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron, type ElectronApplication, type Page } from 'playwright'
@@ -175,6 +186,28 @@ export class TestApp {
     const library = new Library({ folder: this.libraryFolder, ffmpeg: this.ffmpeg, rules })
     await library.load()
     await Promise.all(videos.map((video) => this.addVideo(library, video)))
+  }
+
+  /** Adds a long list of clips quickly. They are all the same, and "Clip 1" is the latest. */
+  async addManyClips(amount: number): Promise<void> {
+    await this.addVideos([{ title: 'Clip' }])
+    const details = join(this.libraryFolder, '.litepulse')
+    const names = await readdir(details)
+    const text = names.find((name) => /^[\da-f-]{36}\.json$/.test(name))
+    if (!text) throw new Error('The clip has no details.')
+    const clip: Video = JSON.parse(await readFile(join(details, text), 'utf8'))
+    const video = join(this.libraryFolder, clip.file)
+    const picture = join(details, `${clip.id}.jpg`)
+    for (let i = 1; i <= amount; i++) {
+      const [id, title] = [randomUUID(), `Clip ${i}`]
+      const file = clip.file.replace('Clip.mp4', `${title}.mp4`)
+      const createdAt = clip.createdAt - i * 3_600_000
+      await copyFile(video, join(this.libraryFolder, file))
+      await copyFile(picture, join(details, `${id}.jpg`))
+      const copy: Video = { ...clip, id, title, file, createdAt }
+      await writeFile(join(details, `${id}.json`), JSON.stringify(copy))
+    }
+    for (const path of [video, picture, join(details, text)]) await rm(path)
   }
 
   private async addVideo(library: Library, { starred, ...sample }: SampleVideo): Promise<void> {

@@ -32,6 +32,7 @@ it('uses little of the processor and the memory', async () => {
     { at: 20, killer: 'enemy', victim: 'me' },
     { at: 28, killer: 'me', victim: 'enemy' },
   ])
+  await app.addManyClips(300)
   await app.launch('--hidden')
   // First of all, the app finds out what the graphics card can do.
   const log = () => readFile(app.logFile, 'utf8').catch(() => '')
@@ -40,15 +41,28 @@ it('uses little of the processor and the memory', async () => {
   await setTimeout(3000)
   const waiting = await measure('Waiting for a game', 10)
 
+  await app.launchAgain()
+  await app.waitForWindow()
+  await app.page.getByText('Clip 1', { exact: true }).waitFor()
+  await setTimeout(5000)
+  const open = await measure('Showing the clips', 10)
+  await app.page.close()
+  await setTimeout(5000)
+  const closed = await measure('After closing the window', 5)
+
   game.open()
   const videos = async () =>
     (await readdir(app.libraryFolder, { recursive: true })).filter((it) => it.endsWith('.mp4'))
-  await expect.poll(videos, { timeout: 30_000 * PATIENCE }).toHaveLength(1)
+  await expect.poll(videos, { timeout: 30_000 * PATIENCE }).toHaveLength(301)
   await setTimeout(5000)
   const recording = await measure('Recording', 20)
   await saveProfile(10)
 
   expect(waiting.cpu).toBeLessThan(5)
+  expect(open.cpu).toBeLessThan(5)
+  expect(open.memory).toBeLessThan(400)
+  // Nothing of the window stays behind.
+  expect(closed.memory).toBeLessThan(waiting.memory + 40)
   expect(recording.cpu).toBeLessThan(30)
   expect(recording.memory).toBeLessThan(600)
 })
