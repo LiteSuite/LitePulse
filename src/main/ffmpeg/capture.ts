@@ -14,8 +14,18 @@ export interface Size {
  * `whole` is the size that its recording would have with them.
  */
 export type CaptureSource =
-  /** One window, even when others cover it. Needs Windows 11 to work without a yellow border. */
-  | { method: 'window'; handle: number; sides: number; whole: Size; capture: Size }
+  /**
+   * One window, even when others cover it. Needs Windows 11 to work without a yellow border.
+   * `inside` is the size of its picture in the middle of a recording that has another shape.
+   */
+  | {
+      method: 'window'
+      handle: number
+      sides: number
+      whole: Size
+      capture: Size
+      inside?: Size
+    }
   /** Everything on one screen. */
   | { method: 'screen'; output: number; screen: Size; sides: number; whole: Size; capture: Size }
   /** Any FFmpeg input, for trying the app without a game. */
@@ -42,6 +52,8 @@ export const AUDIO_CHANNELS = 2
 
 /** Graphics cards can't encode anything wider. Then the processor would have to do it. */
 const MAX_WIDTH = 4096
+/** By how many pixels two pictures of the same shape can differ. */
+const MAX_ROUNDING = 8
 
 /** The size to record a screen at, given the largest height the player wants. */
 export function captureSize({ width, height }: Size, maxHeight: number, maxWidth = MAX_WIDTH) {
@@ -52,6 +64,19 @@ export function captureSize({ width, height }: Size, maxHeight: number, maxWidth
 /** How much there is left and right of a 16:9 picture in the middle, in pixels each. */
 export function sidesOf({ width, height }: Size): number {
   return Math.max(0, Math.floor((width - even((height * 16) / 9)) / 2))
+}
+
+/** How large a picture can be inside of a recording, or nothing if it has the same shape. */
+export function fitInside(picture: Size, { width, height }: Size): Size | undefined {
+  const scale = Math.min(width / picture.width, height / picture.height)
+  const size = { width: even(picture.width * scale), height: even(picture.height * scale) }
+  const missing = Math.max(width - size.width, height - size.height)
+  return missing > MAX_ROUNDING ? size : undefined
+}
+
+/** How large the picture of the game is in the recording. */
+export function pictureOf(source: CaptureSource): Size {
+  return (source.method === 'window' && source.inside) || source.capture
 }
 
 /** The size of the images for the detector. They are scaled as if the game were 1080 pixels tall. */
@@ -122,9 +147,10 @@ function windowTiming(fps: number): { limit: number; isOnGrid: boolean } {
 export function captureArgs(options: CaptureOptions): string[] {
   const { source, encoder, fps, quality, view, looksPerSecond, audioPort, file } = options
   const { capture } = source
-  const look = lookSize(capture, view)
+  const look = lookSize(pictureOf(source), view)
   const right = view.right === undefined ? 'iw/2' : `ih*${view.right}`
   const isOnGpu = source.method === 'window' || (source.method === 'screen' && !isScaled(source))
+  const isInside = source.method === 'window' && source.inside !== undefined
   const isOnGrid = source.method === 'window' && windowTiming(fps).isOnGrid
 
   const inputs: string[] = []
@@ -139,7 +165,14 @@ export function captureArgs(options: CaptureOptions): string[] {
     `[game]${chain([
       // Encoders share out the space by the frame rate. Without one, they go by the time base.
       ...(isOnGrid ? ['setpts=PTS:strip_fps=1'] : []),
-      ...(isOnGpu ? ENCODER_FILTERS[encoder.input] : ['format=nv12']),
+      ...(isInside
+        ? [
+            ...ENCODER_FILTERS[encoder.input === 'gpu' ? 'memory' : encoder.input],
+            `pad=${capture.width}:${capture.height}:-1:-1`,
+          ]
+        : isOnGpu
+          ? ENCODER_FILTERS[encoder.input]
+          : ['format=nv12']),
     ])}[video]`,
     `[look]${chain([
       `select='isnan(prev_selected_t)+gte(t-prev_selected_t,${1 / looksPerSecond})'`,
@@ -184,7 +217,7 @@ const AUDIO_ARGS = [
 ]
 
 function sourceFilter({ source, scaler, fps, audioPort }: CaptureOptions): string {
-  const { width, height } = source.capture
+  const { width, height } = pictureOf(source)
   switch (source.method) {
     case 'window':
       return `gfxcapture=hwnd=${source.handle}:crop_left=${source.sides}:crop_right=${source.sides}:width=${width}:height=${height}:resize_mode=scale_aspect:max_framerate=${windowTiming(fps).limit}`

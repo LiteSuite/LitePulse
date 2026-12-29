@@ -5,7 +5,7 @@ import type { Video } from '../../shared/library.ts'
 import { DEFAULT_GAME_SETTINGS, type Settings } from '../../shared/settings.ts'
 import type { RecorderStatus } from '../../shared/status.ts'
 import { GIGABYTE } from '../../shared/storage.ts'
-import type { CaptureSource } from '../ffmpeg/capture.ts'
+import { type CaptureSource, fitInside, type Size, sidesOf } from '../ffmpeg/capture.ts'
 import { SOFTWARE_ENCODER } from '../ffmpeg/encoders.ts'
 import { EMPTY_PACK, type GamePack } from '../games/detector.ts'
 import type { SourceSettings } from './chooseSource.ts'
@@ -66,6 +66,11 @@ const MISSED_LOOKS = 2
  * player comes back to the game from another window, it can take a moment to get its size back.
  */
 const RESIZED_LOOKS = 3
+/**
+ * For how long a recording in which nothing has happened yet can start over, if the game gets
+ * another shape. That is common while it starts and in its settings. In milliseconds.
+ */
+const START_OVER = 120_000
 
 /** How often to try to record the desktop. */
 const DESKTOP_ATTEMPTS = 3
@@ -267,7 +272,7 @@ export class RecordingService {
 
   /**
    * Whether the game is closed, or the player has removed it. As long as it's open, all of it is
-   * one recording. Only a game that gets its real size right after its launch starts over.
+   * one recording. Only a game that gets its real size soon after its launch starts over.
    */
   private hasEnded(current: NonNullable<typeof this.current>, running?: RunningGame): boolean {
     const { game } = current.recording
@@ -281,13 +286,16 @@ export class RecordingService {
     const hasSize = window?.size.width === width && window.size.height === height
     const isResized = window?.isActive && !window.isMinimized && !hasSize
     current.resized = isResized ? current.resized + 1 : 0
-    const isNew = Date.now() - current.recording.startedAt < EARLY_END
-    return isNew && (current.isCropped || !isThere) && current.resized >= RESIZED_LOOKS
+    if (!window || current.resized < RESIZED_LOOKS) return false
+    const age = Date.now() - current.recording.startedAt
+    if (age < EARLY_END && (current.isCropped || !isThere)) return true
+    const { events } = current.recording
+    return age < START_OVER && events.length === 0 && hasNewShape(current, window)
   }
 
   /**
    * Pauses the recording while the game has no window, and finds the new one afterwards. It also
-   * does that for a new size if the sides are cut off, because that goes by the size.
+   * does that if the window gets another shape, or any new size if the sides are cut off.
    */
   private async followWindow(
     current: NonNullable<typeof this.current>,
@@ -296,7 +304,8 @@ export class RecordingService {
     const { recording } = current
     const isGone = current.misses >= MISSED_LOOKS
     const isResized = current.resized >= RESIZED_LOOKS
-    if (!isGone && !(isResized && current.isCropped)) return
+    const isOutdated = window && (current.isCropped || hasNewShape(current, window))
+    if (!isGone && !(isResized && isOutdated)) return
     if (!recording.isPaused) {
       await this.pause(current, isGone ? 'its window is gone' : 'its window has a new size')
     }
@@ -319,7 +328,12 @@ export class RecordingService {
     )
     const { capture } = current.source
     const size = 'whole' in current.source ? { capture, whole: current.source.whole } : { capture }
-    current.source = { ...source, ...size }
+    const inside = pictureInside(current, window)
+    current.source = {
+      ...source,
+      ...size,
+      ...(source.method === 'window' && inside && { inside }),
+    }
     current.window = window
     current.misses = 0
     current.resized = 0
@@ -488,6 +502,28 @@ export class RecordingService {
     this.options.onProblem(message, error)
     this.options.onStatus()
   }
+}
+
+/** What is known about the picture of a game that is being recorded. */
+interface Picture {
+  window: GameWindow
+  source: CaptureSource
+  isCropped: boolean
+}
+
+/** How large the window's picture is in the recording, if it doesn't fill it. */
+function pictureInside({ source, isCropped }: Picture, { size }: GameWindow): Size | undefined {
+  // The screen always has the same shape.
+  if (source.method === 'screen') return
+  const { width, height } = size
+  const sides = isCropped ? sidesOf(size) : 0
+  return fitInside({ width: width - 2 * sides, height }, source.capture)
+}
+
+function hasNewShape(picture: Picture, window: GameWindow): boolean {
+  const before = pictureInside(picture, picture.window)
+  const after = pictureInside(picture, window)
+  return before?.width !== after?.width || before?.height !== after?.height
 }
 
 function newLaunch(running?: RunningGame): Launch {

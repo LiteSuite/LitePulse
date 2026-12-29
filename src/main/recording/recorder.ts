@@ -10,6 +10,7 @@ import {
   CLOCK_PIPE,
   captureArgs,
   lookSize,
+  pictureOf,
   readFrameTimes,
   readTime,
   type Size,
@@ -120,7 +121,7 @@ export class Recorder {
     this.process.stdin.on('error', () => {})
     this.readClock(options.log)
     const { source, view } = options.capture
-    this.readLooks(lookSize(source.capture, view), options.onLook)
+    this.readLooks(lookSize(pictureOf(source), view), options.onLook)
 
     const stopSound = this.sendSound(options.capture.fps)
     const watch = this.watchForPauses()

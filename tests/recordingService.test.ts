@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { type CaptureSource, captureArgs, type Size } from '../src/main/ffmpeg/capture.ts'
+import {
+  type CaptureSource,
+  captureArgs,
+  fitInside,
+  type Size,
+} from '../src/main/ffmpeg/capture.ts'
 import { SOFTWARE_ENCODER } from '../src/main/ffmpeg/encoders.ts'
 import { Ffmpeg } from '../src/main/ffmpeg/ffmpeg.ts'
 import valorant from '../src/main/games/valorant/index.ts'
@@ -139,15 +144,54 @@ describe('leaving out the sides', () => {
   })
 })
 
+describe('a window with another shape than its recording', () => {
+  const recording = { width: 2560, height: 1440 }
+
+  it('is as large as possible', () => {
+    // A wide screen without its title and taskbar, and a window that is higher than wide.
+    expect(fitInside({ width: 5120, height: 1369 }, recording)).toEqual({
+      width: 2560,
+      height: 684,
+    })
+    expect(fitInside({ width: 1200, height: 1600 }, recording)).toEqual({
+      width: 1080,
+      height: 1440,
+    })
+    expect(fitInside({ width: 1280, height: 720 }, recording)).toBeUndefined()
+    // Nothing but rounding.
+    expect(fitInside({ width: 1366, height: 768 }, recording)).toBeUndefined()
+  })
+
+  it('goes in the middle, where the detector looks as well', () => {
+    const source = {
+      ...{ handle: 1, sides: 0, whole: recording, capture: recording },
+      method: 'window',
+      inside: { width: 2560, height: 684 },
+    } as const
+    const args = captureArgs({
+      ...{ source, scaler: 'cpu', encoder: SOFTWARE_ENCODER, fps: 60, quality: 'balanced' },
+      ...{ view: valorant.view, looksPerSecond: 5, file: 'video.mp4' },
+    })
+    const graph = args[args.indexOf('-filter_complex') + 1]
+    expect(graph).toContain('width=2560:height=684:')
+    expect(graph).toContain('format=nv12,pad=2560:1440:-1:-1[video]')
+    expect(graph.match(/pad=/g)).toHaveLength(1)
+  })
+})
+
 describe.skipIf(!hasFfmpeg)('RecordingService', () => {
   const ffmpeg = new Ffmpeg(FFMPEG)
   let folder: string
   let match: string
+  /** A match in which nothing happens. */
+  let quiet: string
 
   beforeAll(async () => {
     folder = await mkdtemp(join(tmpdir(), 'litepulse-'))
     match = join(folder, 'match.mp4')
     await makeMatch(match, 40, [{ at: 2, killer: 'me', victim: 'enemy' }])
+    quiet = join(folder, 'quiet.mp4')
+    await makeMatch(quiet, 40, [])
   }, 60_000)
   afterAll(() => rm(folder, { recursive: true, force: true, maxRetries: 5 }))
 
@@ -255,6 +299,7 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     return { ...running, window }
   }
   const OTHER_SIZE = { width: 640, height: 360 }
+  const WIDE = { width: 1920, height: 540 }
 
   it.concurrent('goes on when the window gets another size', async () => {
     const { world, service, reach } = await watch('size', () => match)
@@ -264,6 +309,37 @@ describe.skipIf(!hasFfmpeg)('RecordingService', () => {
     await sleep(9000)
     expect(world.starts).toBe(1)
     await service.shutDown()
+  })
+
+  it.concurrent('starts over when the window gets another shape before anything happens', async () => {
+    const { world, service, reach } = await watch('shape', () => quiet)
+    world.running = resized(710, SIZE)
+    await reach('recording')
+    await sleep(3000)
+    world.running = resized(710, WIDE)
+    await vi.waitFor(() => expect(world.results).toHaveLength(1), { timeout: 15_000 })
+    await vi.waitFor(() => expect(world.starts).toBe(2), { timeout: 15_000 })
+    await service.shutDown()
+  })
+
+  it.concurrent('stays one recording when the window gets another shape later', async () => {
+    const { world, service, reach } = await watch('later', () => match)
+    world.running = resized(711, SIZE)
+    await reach('recording')
+    await vi.waitFor(() => expect(service.status).toMatchObject({ events: { kill: 1 } }), {
+      timeout: 15_000,
+    })
+    world.running = resized(711, WIDE)
+    await vi.waitFor(() => expect(world.starts).toBe(2), { timeout: 15_000 })
+    await reach('recording')
+    await sleep(2000)
+    // Back to the first shape, it fills the picture again.
+    world.running = resized(711, SIZE)
+    await vi.waitFor(() => expect(world.starts).toBe(3), { timeout: 15_000 })
+    await reach('recording')
+    await service.shutDown()
+    expect(world.results).toHaveLength(1)
+    expect(world.problems).toEqual([])
   })
 
   it.concurrent('follows a new size without the sides, once the player is back', async () => {

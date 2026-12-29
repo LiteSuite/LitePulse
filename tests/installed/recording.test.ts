@@ -145,6 +145,37 @@ it.each<[Settings['captureMethod'], Settings['maxHeight']]>([
   },
 )
 
+it('keeps the game in the middle when its window gets another shape', async () => {
+  results = join('test-results', 'other shape')
+  const games = { valorant: DEFAULT_GAME_SETTINGS.valorant }
+  const settings = { captureMethod: 'window', maxHeight: 720, fps: 60, quality: 'small' } as const
+  app = await TestApp.create({ games, ...settings })
+  const rows = [{ at: 6, killer: 'me', victim: 'enemy' }] as const
+  game = await PretendGame.create(app.folder, 60, [...rows])
+  await app.open()
+  const recorder = app.page.getByRole('region', { name: 'Recorder' })
+  game.open()
+  await recorder.getByText(/Kills\s*1/).waitFor({ timeout: 60_000 * PATIENCE })
+  game.resize(1920, 540)
+  await setTimeout(15_000)
+  await game.close()
+  await recorder.getByText('Waiting for VALORANT').waitFor()
+
+  const { videos } = await app.state()
+  const recordings = videos.filter(({ kind }) => kind === 'recording')
+  expect(recordings).toHaveLength(1)
+  const [{ file: name, duration }] = recordings
+  const file = join(app.libraryFolder, name)
+  const { width, height } = await app.ffmpeg.probe(file)
+  expect([width, height]).toEqual([1280, 720])
+  // The window has half of the height, so there is nothing in the quarters above and below it.
+  const brightness = async (crop: string) =>
+    Math.max(...(await readPictures(file, duration - 4, 1, crop, '4:4')))
+  expect(await brightness('iw:ih*0.23:0:0')).toBeLessThan(12)
+  expect(await brightness('iw:ih*0.23:0:ih*0.77')).toBeLessThan(12)
+  expect(await brightness('iw*0.4:ih*0.4:iw*0.3:ih*0.3')).toBeGreaterThan(40)
+})
+
 it('leaves out black bars, but nothing of the game', async () => {
   results = join('test-results', 'black bars')
   const games = { valorant: { ...DEFAULT_GAME_SETTINGS.valorant, cropSides: true } }
