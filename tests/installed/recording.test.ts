@@ -156,6 +156,7 @@ it('keeps the game in the middle when its window gets another shape', async () =
   const recorder = app.page.getByRole('region', { name: 'Recorder' })
   game.open()
   await recorder.getByText(/Kills\s*1/).waitFor({ timeout: 60_000 * PATIENCE })
+  game.activate()
   game.resize(1920, 540)
   await setTimeout(15_000)
   await game.close()
@@ -164,6 +165,7 @@ it('keeps the game in the middle when its window gets another shape', async () =
   const { videos } = await app.state()
   const recordings = videos.filter(({ kind }) => kind === 'recording')
   expect(recordings).toHaveLength(1)
+  expect(await readFile(app.logFile, 'utf8')).toContain('its window has a new size')
   const [{ file: name, duration }] = recordings
   const file = join(app.libraryFolder, name)
   const { width, height } = await app.ffmpeg.probe(file)

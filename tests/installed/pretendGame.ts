@@ -7,6 +7,9 @@ import { GAMES, type GameId } from '../../src/shared/games.ts'
 import { type MatchRow, makeMatch } from '../support/ffmpeg.ts'
 
 const TITLE = 'Pretend game'
+/** How Windows calls these. */
+const ALT = 0x12
+const KEY_UP = 0x2
 
 interface Look {
   height?: number
@@ -55,6 +58,20 @@ export class PretendGame {
       'bool MoveWindow(intptr_t window, int x, int y, int width, int height, bool repaint)',
     )
     if (!move(find(null, TITLE), 0, 0, width, height, true)) throw new Error('It has no window.')
+  }
+
+  /** Makes it the window that the player is in, which a new window isn't always. */
+  activate(): void {
+    const user32 = koffi.load('user32.dll')
+    const find = user32.func('intptr_t FindWindowW(const char16_t *class, const char16_t *title)')
+    const activate = user32.func('bool SetForegroundWindow(intptr_t window)')
+    const press = user32.func(
+      'void keybd_event(uint8_t key, uint8_t scan, uint32_t flags, uintptr_t extra)',
+    )
+    // Windows only lets a program do this after it has got some input.
+    press(ALT, 0, 0, 0)
+    press(ALT, 0, KEY_UP, 0)
+    if (!activate(find(null, TITLE))) throw new Error('Windows keeps another window active.')
   }
 
   async close(): Promise<void> {
