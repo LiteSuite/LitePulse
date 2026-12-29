@@ -8,6 +8,8 @@ import { captureArgs } from '../../src/main/ffmpeg/capture.ts'
 import { SOFTWARE_ENCODER } from '../../src/main/ffmpeg/encoders.ts'
 import { Ffmpeg } from '../../src/main/ffmpeg/ffmpeg.ts'
 import { findRows } from '../../src/main/games/valorant/killFeed.ts'
+import { createGameFinder } from '../../src/main/windows/findGame.ts'
+import { createProcessList } from '../../src/main/windows/processes.ts'
 import { DEFAULT_GAME_SETTINGS, type Settings } from '../../src/shared/settings.ts'
 import { TestApp } from '../e2e/testApp.ts'
 import { AimlabsHistory } from '../support/aimlabsHistory.ts'
@@ -152,13 +154,18 @@ it('keeps the game in the middle when its window gets another shape', async () =
   app = await TestApp.create({ games, ...settings })
   const rows = [{ at: 6, killer: 'me', victim: 'enemy' }] as const
   game = await PretendGame.create(app.folder, 60, [...rows])
+  process.env.LITEPULSE_TRACE = '1'
   await app.open()
   const recorder = app.page.getByRole('region', { name: 'Recorder' })
   game.open()
   await recorder.getByText(/Kills\s*1/).waitFor({ timeout: 60_000 * PATIENCE })
   await game.activate()
   game.resize(1920, 540)
-  await setTimeout(15_000)
+  const { findGames } = createGameFinder(createProcessList())
+  for (let i = 0; i < 15; i++) {
+    console.log(`Seen: ${new Date().toISOString()} ${JSON.stringify(findGames())}`)
+    await setTimeout(1000)
+  }
   expect(activeTitle()).toBe('Pretend game')
   await game.close()
   await recorder.getByText('Waiting for VALORANT').waitFor()
