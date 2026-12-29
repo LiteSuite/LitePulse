@@ -6,8 +6,11 @@ import type { Segment } from './library.ts'
  * stands out the most comes first.
  */
 export const EVENT_KINDS = [
+  'goal',
   'kill',
+  'save',
   'achievement',
+  'demolition',
   'death',
   'assist',
   // The player has won the match, or is out of it.
@@ -52,8 +55,11 @@ export function countEvents(events: GameEvent[]): Array<[GameEventKind, number]>
 const STREAKS = ['Kill', 'Double kill', 'Triple kill', 'Quad kill']
 
 const TITLES: Record<GameEventKind, string> = {
+  goal: 'Goal',
   kill: 'Kill',
+  save: 'Save',
   achievement: 'Achievement',
+  demolition: 'Demolition',
   death: 'Death',
   assist: 'Assist',
   victory: 'Victory',

@@ -35,6 +35,7 @@ LitePulse doesn't change anything about how your game plays. There's no account,
 | Fortnite (beta)           | Kills and deaths                            |
 | League of Legends (beta)  | Kills, deaths and assists                   |
 | Teamfight Tactics (beta)  | Won and lost rounds, and how the match ends |
+| Rocket League (beta)      | Goals, saves and assists                    |
 | Minecraft (beta)          | Achievements and deaths, in Java Edition    |
 | Aimlabs (beta)            | The start and end of each task              |
 
@@ -71,6 +72,8 @@ LitePulse isn't endorsed by or affiliated with Blizzard Entertainment. Overwatch
 LitePulse isn't endorsed by or affiliated with Ubisoft. Tom Clancy's Rainbow Six Siege is a trademark of Ubisoft Entertainment.
 
 LitePulse isn't endorsed by or affiliated with Epic Games. Fortnite is a trademark of Epic Games, Inc.
+
+LitePulse isn't endorsed by or affiliated with Psyonix or Epic Games. Rocket League is a trademark of Psyonix LLC.
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
 

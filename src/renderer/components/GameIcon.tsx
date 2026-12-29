@@ -2,6 +2,7 @@ import {
   Backpack,
   Bomb,
   BrickWall,
+  CarFront,
   Crosshair,
   Hexagon,
   type LucideIcon,
@@ -24,6 +25,7 @@ const DRAWN: Record<GameId, LucideIcon> = {
   fortnite: Umbrella,
   league: Swords,
   tft: Hexagon,
+  rocketleague: CarFront,
   minecraft: Pickaxe,
   aimlabs: Target,
 }

@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ import { hasFfmpeg, makeFortnite, makeMatch, makeRounds } from '../support/ffmpe
 import { LeagueServer, PLAYER } from '../support/leagueServer.ts'
 import { MinecraftLog } from '../support/minecraftLog.ts'
 import { PATIENCE } from '../support/patience.ts'
+import { RocketLeague, write, writeLog } from '../support/rocketLeague.ts'
 import { TestApp } from './testApp.ts'
 
 describe.skipIf(!hasFfmpeg)('recording a game', () => {
@@ -162,6 +163,38 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     await page.getByRole('button', { name: 'Remove' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
     await expect.poll(files).toEqual([])
+  })
+
+  it('hears from Rocket League what happens in a match', async () => {
+    app.home = app.folder
+    await writeLog(app.folder)
+    const settings = join(app.folder, 'TAGame', 'Config', 'DefaultStatsAPI.ini')
+    await write(settings, '[TAGame.MatchStatsExporter_TA]\r\nPacketSendRate=0\r\n')
+    await app.open()
+    await recorder().getByText('Waiting for a game').waitFor()
+    await openGame('rocketleague')
+    await recorder().getByRole('button', { name: 'Stop recording' }).waitFor()
+    const advice = recorder().getByText('Restart Rocket League so LitePulse can find highlights')
+    await expect.poll(() => advice.count()).toBe(0)
+    expect(await readFile(settings, 'utf8')).toContain('PacketSendRate=4\r\n')
+
+    const game = await RocketLeague.start(49123)
+    await expect.poll(() => game.listeners, { timeout: 15_000 * PATIENCE }).toBe(1)
+    await sleep(1000)
+    game.start('first')
+    await sleep(5000)
+    game.add('Goals')
+    await recorder()
+      .getByText(/Goals\s*1/)
+      .waitFor()
+    game.add('Saves')
+    await recorder()
+      .getByText(/Saves\s*1/)
+      .waitFor()
+    await closeGame()
+    await game.stop()
+    await app.page.getByRole('listitem').getByText('Goal', { exact: true }).waitFor()
+    await app.page.getByRole('img', { name: '1 goal, 1 save' }).waitFor()
   })
 
   it('pauses while the player is away', async () => {

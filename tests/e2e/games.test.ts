@@ -21,6 +21,7 @@ const TARKOV = ['Escape from Tarkov Beta', 'Finds kills and deaths', 'Download']
 const MINECRAFT = ['Minecraft Beta', 'Finds achievements and deaths', 'Download']
 const FORTNITE = ['Fortnite Beta', 'Finds kills and deaths', 'Download']
 const OVERWATCH = ['Overwatch Beta', FINDS, 'Download']
+const ROCKET_LEAGUE = ['Rocket League Beta', 'Finds goals, saves and assists', 'Download']
 const SIEGE = ['Rainbow Six Siege Beta', FINDS, 'Download']
 const LEAGUE = ['League of Legends Beta', FINDS, 'Download']
 
@@ -68,6 +69,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
         ...MINECRAFT,
         ...OVERWATCH,
         ...SIEGE,
+        ...ROCKET_LEAGUE,
         ...TFT,
       ],
       ...['VALORANT', FINDS, 'Download'],
@@ -100,6 +102,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       ...MINECRAFT,
       ...OVERWATCH,
       ...SIEGE,
+      ...ROCKET_LEAGUE,
       ...TFT,
     ]
     await expect.poll(list).toEqual(['Downloaded', 'VALORANT', FINDS, ...more])
@@ -119,6 +122,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       ['eft', 'More games', ...TARKOV],
       ['overwatch 2', 'More games', ...OVERWATCH],
       ['r6', 'More games', ...SIEGE],
+      ['rl', 'More games', ...ROCKET_LEAGUE],
       ['valo', 'Downloaded', 'VALORANT', FINDS],
     ]) {
       await search.fill(text)
@@ -146,6 +150,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
         ...MINECRAFT,
         ...OVERWATCH,
         ...SIEGE,
+        ...ROCKET_LEAGUE,
         ...TFT,
       ],
     ])
@@ -168,6 +173,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       ...MINECRAFT,
       ...OVERWATCH,
       ...SIEGE,
+      ...ROCKET_LEAGUE,
       ...TFT,
     ]
     await expect.poll(list).toEqual([...downloaded, ...more])

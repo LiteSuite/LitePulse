@@ -12,7 +12,14 @@
   transform: translateX(-50%);
 }
 
-.mark:is([data-kind="kill"], [data-kind="achievement"], [data-kind="victory"], [data-kind="win"]) {
+.mark:is(
+  [data-kind="goal"],
+  [data-kind="save"],
+  [data-kind="kill"],
+  [data-kind="achievement"],
+  [data-kind="victory"],
+  [data-kind="win"]
+) {
   color: var(--accent);
 }
 

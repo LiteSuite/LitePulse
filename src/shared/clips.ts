@@ -9,8 +9,11 @@ export interface ClipPlan {
 }
 
 type Switch =
+  | 'goals'
+  | 'saves'
   | 'kills'
   | 'achievements'
+  | 'demolitions'
   | 'deaths'
   | 'assists'
   | 'matchEnds'
@@ -20,8 +23,11 @@ type Switch =
 
 /** What the switches in the settings stand for. */
 export const SWITCHES: Record<Switch, GameEventKind[]> = {
+  goals: ['goal'],
+  saves: ['save'],
   kills: ['kill'],
   achievements: ['achievement'],
+  demolitions: ['demolition'],
   deaths: ['death'],
   assists: ['assist'],
   matchEnds: ['victory', 'knockout'],

@@ -3,13 +3,14 @@ import { join } from 'node:path'
 import { app, nativeImage } from 'electron'
 import koffi from 'koffi'
 import { GAMES, type GameId } from '../../shared/games.ts'
+import { findEpicGame } from './epic.ts'
 import { findSteamGame } from './steam.ts'
 
 /** What Windows and Steam know about the games on this computer. */
 export interface InstalledGames {
   /** Resolves to a picture in the PNG format, or to nothing if the game isn't installed. */
   readIcon: (game: GameId) => Promise<Buffer | undefined>
-  /** Where a game from Steam is installed. */
+  /** Where a game from Steam or Epic is installed. */
   findFolder: (game: GameId) => string | undefined
 }
 
@@ -55,12 +56,12 @@ export function loadInstalledGames(): InstalledGames {
     const icon = entry && registry.read(entry, 'DisplayIcon')
     const [, iconFile] = icon?.match(/^"?(.+?)"?(?:,-?\d+)?$/) ?? []
     const folder = entry && registry.read(entry, 'InstallLocation')
-    const steamFolder = findFolder(game)
+    const ownFolder = findFolder(game)
     const { ProgramData } = process.env
     const files = [
       iconFile,
       folder && join(folder, starter),
-      steamFolder && join(steamFolder, starter),
+      ownFolder && join(ownFolder, starter),
       riotId && ProgramData && join(ProgramData, RIOT_FILES, riotId, `${riotId}.ico`),
     ]
     for (const file of files) {
@@ -73,9 +74,14 @@ export function loadInstalledGames(): InstalledGames {
   }
 
   function findFolder(game: GameId): string | undefined {
-    const { steamId } = GAMES[game]
-    const steamFolder = registry.read(STEAM, 'SteamPath')
-    return steamId && steamFolder ? findSteamGame(steamFolder, steamId) : undefined
+    const { steamId, epicId } = GAMES[game]
+    const steamFolder = steamId && registry.read(STEAM, 'SteamPath')
+    const { ProgramData } = process.env
+    return (
+      (steamFolder && findSteamGame(steamFolder, steamId)) ||
+      (epicId && ProgramData && findEpicGame(ProgramData, epicId)) ||
+      undefined
+    )
   }
 
   return { readIcon, findFolder }

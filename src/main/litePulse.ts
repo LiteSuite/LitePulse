@@ -488,7 +488,7 @@ export class LitePulse {
     const folder = connect && this.installedGames.findFolder(game)
     if (!connect || (!folder && !isOpen)) return
     try {
-      if (!folder) throw new Error("Steam doesn't know where it is.")
+      if (!folder) throw new Error("It isn't clear where it is installed.")
       if (!(await connect(folder))) return
       log(`Connected to ${name}`)
       if (isOpen) this.noteBlind(`Restart ${name} so LitePulse can find highlights`)

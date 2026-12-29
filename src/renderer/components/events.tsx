@@ -1,5 +1,6 @@
 import {
   Award,
+  Bomb,
   Bookmark,
   CircleCheck,
   CircleX,
@@ -7,6 +8,7 @@ import {
   Flag,
   Handshake,
   type LucideIcon,
+  ShieldCheck,
   Trophy,
 } from 'lucide-react'
 import { countEvents, type GameEvent, type GameEventKind } from '../../shared/events.ts'
@@ -31,14 +33,26 @@ const Skull = createLucideIcon('skull', [
   ['path', { d: 'M12 14.6l-1.3 2.3h2.6z', fill: 'currentColor', stroke: 'none', key: 'nose' }],
 ])
 
+const Ball = createLucideIcon('ball', [
+  ['circle', { cx: 12, cy: 12, r: 9.3, key: 'ball' }],
+  ['path', { d: 'm12 7.8 4 2.9-1.5 4.7h-5L8 10.7z', fill: 'currentColor', key: 'patch' }],
+  [
+    'path',
+    { d: 'M12 7.8V2.7M16 10.7l4.8-1.6M14.5 15.4l3 4M9.5 15.4l-3 4M8 10.7 3.2 9.1', key: 'lines' },
+  ],
+])
+
 const Target = createLucideIcon('target', [
   ['circle', { cx: 12, cy: 12, r: 9, key: 'ring' }],
   ['circle', { cx: 12, cy: 12, r: 3.8, fill: 'currentColor', stroke: 'none', key: 'middle' }],
 ])
 
 const ICONS: Record<GameEventKind, LucideIcon> = {
+  goal: Ball,
   kill: Crosshair,
+  save: ShieldCheck,
   achievement: Award,
+  demolition: Bomb,
   death: Skull,
   assist: Handshake,
   victory: Trophy,

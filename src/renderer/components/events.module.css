@@ -10,7 +10,14 @@
 }
 
 .counts
-  > :is([data-kind="kill"], [data-kind="achievement"], [data-kind="victory"], [data-kind="win"])
+  > :is(
+    [data-kind="goal"],
+    [data-kind="save"],
+    [data-kind="kill"],
+    [data-kind="achievement"],
+    [data-kind="victory"],
+    [data-kind="win"]
+  )
   svg {
   color: var(--accent);
 }

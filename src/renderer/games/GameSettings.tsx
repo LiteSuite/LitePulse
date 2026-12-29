@@ -182,10 +182,13 @@ export function GameSettings({ game, settings, onClose }: GameSettingsProps) {
 }
 
 const EVENTS = [
+  { rule: 'goals', label: 'Goals' },
+  { rule: 'saves', label: 'Saves' },
   { rule: 'kills', label: 'Kills' },
   { rule: 'achievements', label: 'Achievements' },
   { rule: 'deaths', label: 'Deaths' },
   { rule: 'assists', label: 'Assists' },
+  { rule: 'demolitions', label: 'Demolitions' },
   { rule: 'matchEnds', label: 'End of the match' },
   { rule: 'roundsWon', label: 'Rounds won' },
   { rule: 'roundsLost', label: 'Rounds lost' },

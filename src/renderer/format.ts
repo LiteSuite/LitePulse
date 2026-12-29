@@ -57,8 +57,11 @@ export function count(amount: number, one: string, many = `${one}s`): string {
 
 /** What one event is called, and several of them. */
 const EVENT_NAMES: Record<GameEventKind, [one: string, many: string]> = {
+  goal: ['goal', 'goals'],
+  save: ['save', 'saves'],
   kill: ['kill', 'kills'],
   achievement: ['achievement', 'achievements'],
+  demolition: ['demolition', 'demolitions'],
   death: ['death', 'deaths'],
   assist: ['assist', 'assists'],
   victory: ['victory', 'victories'],

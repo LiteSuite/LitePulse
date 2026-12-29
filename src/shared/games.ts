@@ -10,6 +10,7 @@ export const GAME_IDS = [
   'fortnite',
   'league',
   'tft',
+  'rocketleague',
   'minecraft',
   'aimlabs',
 ] as const
@@ -34,6 +35,8 @@ export interface Game {
   riotId?: string
   /** The number of the game on Steam, if it is there. */
   steamId?: number
+  /** What Epic calls the game in its own files. */
+  epicId?: string
   /** Whether LitePulse hasn't been tried much with this game. */
   isBeta: boolean
   /** What LitePulse can find in this game. */
@@ -137,6 +140,7 @@ export const GAMES: Record<GameId, Game> = {
     name: 'Fortnite',
     process: 'FortniteClient-Win64-Shipping.exe',
     starter: 'FortniteGame/Binaries/Win64/FortniteClient-Win64-Shipping.exe',
+    epicId: 'Fortnite',
     isBeta: true,
     detects: ['kill', 'death'],
     finds: 'kills and deaths',
@@ -173,6 +177,22 @@ export const GAMES: Record<GameId, Game> = {
     hasHeadshots: false,
     overlayCorner: 'top left',
     notice: RIOT_NOTICE,
+  },
+  rocketleague: {
+    name: 'Rocket League',
+    nickname: 'RL',
+    process: 'RocketLeague.exe',
+    starter: 'Binaries/Win64/RocketLeague.exe',
+    steamId: 252950,
+    epicId: 'Sugar',
+    isBeta: true,
+    detects: ['goal', 'save', 'assist', 'demolition', 'victory'],
+    finds: 'goals, saves and assists',
+    counts: { Goals: ['goal'], Saves: ['save'] },
+    hasHeadshots: false,
+    overlayCorner: 'top left',
+    notice:
+      "LitePulse isn't endorsed by or affiliated with Psyonix or Epic Games. Rocket League is a trademark of Psyonix LLC.",
   },
   minecraft: {
     name: 'Minecraft',

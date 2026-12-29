@@ -3,6 +3,8 @@ import type { GameId } from './games.ts'
 
 const autoClipSchema = z.object({
   enabled: z.boolean().default(true),
+  goals: z.boolean().default(true),
+  saves: z.boolean().default(true),
   kills: z.boolean().default(true),
   /** Only clip kills that come in streaks of at least this many. */
   minKills: z.number().int().min(1).max(5).default(2),
@@ -10,6 +12,7 @@ const autoClipSchema = z.object({
   /** Kills this many seconds apart, or less, belong to the same streak. */
   streakGap: z.number().int().min(3).max(60).default(15),
   achievements: z.boolean().default(true),
+  demolitions: z.boolean().default(false),
   deaths: z.boolean().default(false),
   assists: z.boolean().default(false),
   /** Winning a match, or being knocked out of it. */
@@ -46,6 +49,7 @@ const perGame = <Value extends z.ZodType>(value: Value) =>
     fortnite: value.optional(),
     league: value.optional(),
     tft: value.optional(),
+    rocketleague: value.optional(),
     minecraft: value.optional(),
     aimlabs: value.optional(),
   })
@@ -117,6 +121,7 @@ export const DEFAULT_GAME_SETTINGS: Record<GameId, GameSettings> = {
   fortnite: gameSchema.parse({ autoClip: { minKills: 1 } }),
   league: gameSchema.parse({}),
   tft: gameSchema.parse({}),
+  rocketleague: gameSchema.parse({}),
   // There is nothing else to clip but achievements, and some deaths are worth it.
   minecraft: gameSchema.parse({ autoClip: { deaths: true } }),
   // Most of the time, nobody needs a clip of every task. And nothing happens before one.
