@@ -16,7 +16,7 @@ import { usualGap } from '../support/ffmpeg.ts'
 import { MinecraftLog } from '../support/minecraftLog.ts'
 import { PATIENCE } from '../support/patience.ts'
 import { addPlace, addSteamGame } from '../support/steam.ts'
-import { PretendGame } from './pretendGame.ts'
+import { activeTitle, PretendGame } from './pretendGame.ts'
 
 /**
  * These are the only tests of how the app finds a game and captures it, because neither
@@ -156,9 +156,10 @@ it('keeps the game in the middle when its window gets another shape', async () =
   const recorder = app.page.getByRole('region', { name: 'Recorder' })
   game.open()
   await recorder.getByText(/Kills\s*1/).waitFor({ timeout: 60_000 * PATIENCE })
-  game.activate()
+  await game.activate()
   game.resize(1920, 540)
   await setTimeout(15_000)
+  expect(activeTitle()).toBe('Pretend game')
   await game.close()
   await recorder.getByText('Waiting for VALORANT').waitFor()
 

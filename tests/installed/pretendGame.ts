@@ -2,14 +2,15 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { copyFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
 import koffi from 'koffi'
 import { GAMES, type GameId } from '../../src/shared/games.ts'
 import { type MatchRow, makeMatch } from '../support/ffmpeg.ts'
 
 const TITLE = 'Pretend game'
 /** How Windows calls these. */
-const ALT = 0x12
-const KEY_UP = 0x2
+const MOUSE_DOWN = 0x2
+const MOUSE_UP = 0x4
 
 interface Look {
   height?: number
@@ -60,18 +61,18 @@ export class PretendGame {
     if (!move(find(null, TITLE), 0, 0, width, height, true)) throw new Error('It has no window.')
   }
 
-  /** Makes it the window that the player is in, which a new window isn't always. */
-  activate(): void {
+  /** Makes it the window that the player is in, with a click. A new window isn't always. */
+  async activate(): Promise<void> {
     const user32 = koffi.load('user32.dll')
-    const find = user32.func('intptr_t FindWindowW(const char16_t *class, const char16_t *title)')
-    const activate = user32.func('bool SetForegroundWindow(intptr_t window)')
+    const moveMouse = user32.func('bool SetCursorPos(int x, int y)')
     const press = user32.func(
-      'void keybd_event(uint8_t key, uint8_t scan, uint32_t flags, uintptr_t extra)',
+      'void mouse_event(uint32_t what, uint32_t x, uint32_t y, uint32_t data, uintptr_t extra)',
     )
-    // Windows only lets a program do this after it has got some input.
-    press(ALT, 0, 0, 0)
-    press(ALT, 0, KEY_UP, 0)
-    if (!activate(find(null, TITLE))) throw new Error('Windows keeps another window active.')
+    moveMouse(200, 200)
+    press(MOUSE_DOWN, 0, 0, 0, 0)
+    press(MOUSE_UP, 0, 0, 0, 0)
+    for (let i = 0; i < 20 && activeTitle() !== TITLE; i++) await setTimeout(100)
+    if (activeTitle() !== TITLE) throw new Error(`The player is in “${activeTitle()}”.`)
   }
 
   async close(): Promise<void> {
@@ -81,4 +82,16 @@ export class PretendGame {
     player.kill()
     await once(player, 'exit')
   }
+}
+
+/** The title of the window that the player is in. */
+export function activeTitle(): string {
+  const user32 = koffi.load('user32.dll')
+  const activeWindow = user32.func('intptr_t GetForegroundWindow()')
+  const readTitle = user32.func(
+    'int GetWindowTextW(intptr_t window, _Out_ void *title, int length)',
+  )
+  const title = Buffer.alloc(512)
+  const length = readTitle(activeWindow(), title, title.length / 2)
+  return title.toString('utf16le', 0, length * 2)
 }
