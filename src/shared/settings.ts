@@ -55,6 +55,9 @@ const perGame = <Value extends z.ZodType>(value: Value) =>
     aimlabs: value.optional(),
   })
 
+/** What the window can be colored with, see `app.css`. */
+export const COLORS = ['lavender', 'sky', 'mint', 'peach', 'rose', 'graphite'] as const
+
 export const settingsSchema = z.object({
   /** Where recordings and clips are kept. Empty until the app picks the Videos folder. */
   libraryFolder: z.string().default(''),
@@ -100,6 +103,7 @@ export const settingsSchema = z.object({
   showOverlay: z.boolean().default(true),
   /** "system" follows Windows. */
   theme: z.enum(['light', 'dark', 'system']).default('light'),
+  color: z.enum(COLORS).default('lavender'),
 
   /** The games that the player has downloaded. */
   games: perGame(gameSchema).default({}),
@@ -108,6 +112,7 @@ export const settingsSchema = z.object({
 })
 
 export type Settings = z.infer<typeof settingsSchema>
+export type Color = Settings['color']
 export type AutoClipRules = z.infer<typeof autoClipSchema>
 export type GameSettings = z.infer<typeof gameSchema>
 

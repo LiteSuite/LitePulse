@@ -1,34 +1,77 @@
+/*
+  Every color in the app is a shade of lavender. The other colors to choose from are the same
+  shades, turned to another place on the color wheel, and more or less vivid. That way, texts
+  are as easy to read in all of them.
+*/
+@function --themed(--color) {
+  result: oklch(from var(--color) l calc(c * var(--vivid)) calc(h + var(--turn)));
+}
+
+[data-color="lavender"] {
+  --turn: 0;
+  --vivid: 1;
+}
+
+[data-color="sky"] {
+  --turn: -52;
+  --vivid: 0.9;
+}
+
+[data-color="mint"] {
+  --turn: -132;
+  --vivid: 0.75;
+}
+
+[data-color="peach"] {
+  --turn: 118;
+  --vivid: 0.85;
+}
+
+[data-color="rose"] {
+  --turn: 62;
+  --vivid: 0.95;
+}
+
+[data-color="graphite"] {
+  --turn: 0;
+  --vivid: 0.12;
+}
+
+/* Also for the buttons that choose a color, which have their own. */
+[data-color] {
+  /* The first color is for the light theme, the second for the dark one. */
+  --page: --themed(light-dark(#fbfaff, #15121e));
+  /* The bar at the side. */
+  --side: --themed(light-dark(#f2edfe, #1b1727));
+  /* Cards, dialogs and menus. */
+  --raised: --themed(light-dark(#ffffff, #211c2f));
+  /* Behind timelines and pictures. */
+  --well: --themed(light-dark(#f1edfd, #0e0b17));
+  --edge: --themed(light-dark(#e7e1f8, #3a334f));
+  /* Buttons, and whatever the mouse is on. See-through, so that it works on every color. */
+  --tint: --themed(light-dark(#7a5bd81a, #c3b0fa1f));
+  --tint-strong: --themed(light-dark(#7a5bd82e, #c3b0fa33));
+  --text: --themed(light-dark(#241e39, #edeaf5));
+  --muted: --themed(light-dark(#635b7f, #a79fbd));
+  /* The logo, and the most important button on a page. */
+  --brand: --themed(#b9a3f5);
+  --on-brand: --themed(#22193c);
+  /* The player's own kills, stars, and whatever is switched on. */
+  --accent: --themed(light-dark(#7a5bd8, #c3b0fa));
+  --on-accent: --themed(light-dark(#ffffff, #22193c));
+}
+
 :root {
   color-scheme: light dark;
 
-  /* The first colour is for the light theme, the second for the dark one. */
-  --page: light-dark(#fbfaff, #15121e);
-  /* The bar at the side. */
-  --side: light-dark(#f2edfe, #1b1727);
-  /* Cards, dialogs and menus. */
-  --raised: light-dark(#ffffff, #211c2f);
-  /* Behind timelines and pictures. */
-  --well: light-dark(#f1edfd, #0e0b17);
-  --edge: light-dark(#e7e1f8, #3a334f);
-  /* Buttons, and whatever the mouse is on. See-through, so that it works on every colour. */
-  --tint: light-dark(#7a5bd81a, #c3b0fa1f);
-  --tint-strong: light-dark(#7a5bd82e, #c3b0fa33);
-  --text: light-dark(#241e39, #edeaf5);
-  --muted: light-dark(#635b7f, #a79fbd);
-  /* The logo, and the most important button on a page. */
-  --lavender: #b9a3f5;
-  --on-lavender: #22193c;
-  /* The player's own kills, stars, and whatever is switched on. */
-  --accent: light-dark(#7a5bd8, #c3b0fa);
-  --on-accent: light-dark(#ffffff, #22193c);
+  --title-bar: 40px;
+
   /* Recording, and what can't be undone. */
   --alarm: light-dark(#c4243a, #f77176);
   /* Behind videos, and behind text on top of them. */
   --screen: #0d0a15;
   --shade: light-dark(#28204140, #05030aa6);
   --shadow: light-dark(#2820411f, #00000080);
-
-  --title-bar: 40px;
 
   font:
     400 14px / 1.45 "Figtree Variable",
@@ -111,8 +154,8 @@ select {
 }
 
 ::selection {
-  background: var(--lavender);
-  color: var(--on-lavender);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 :focus-visible {
@@ -152,12 +195,12 @@ select {
 }
 
 .button.primary {
-  background: var(--lavender);
-  color: var(--on-lavender);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .button.primary:hover {
-  background: color-mix(in oklab, var(--lavender), var(--accent) 20%);
+  background: color-mix(in oklab, var(--brand), var(--accent) 20%);
 }
 
 .button.danger {

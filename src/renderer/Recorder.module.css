@@ -18,7 +18,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--lavender);
+  background: var(--brand);
 }
 
 .line[data-live="true"]::before {
@@ -71,8 +71,8 @@
 }
 
 .clip[data-done="true"] {
-  background: var(--lavender);
-  color: var(--on-lavender);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .problem {

@@ -110,7 +110,7 @@
   position: absolute;
   inset-block: 4px;
   border-radius: 2px;
-  background: var(--lavender);
+  background: var(--brand);
 }
 
 .scrollbar:hover div {

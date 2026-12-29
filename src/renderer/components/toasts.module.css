@@ -38,7 +38,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: light-dark(#c3b0fa, #6a48cf);
+  color: --themed(light-dark(#c3b0fa, #6a48cf));
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;

@@ -110,9 +110,9 @@
 }
 
 .toggle[aria-pressed="true"] {
-  border-color: var(--lavender);
-  background: var(--lavender);
-  color: var(--on-lavender);
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .number,
