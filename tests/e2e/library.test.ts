@@ -262,6 +262,37 @@ describe.skipIf(!hasFfmpeg)('the library', () => {
     expect(await clipNames()).toEqual([])
   })
 
+  it('shows more of a long list as the player scrolls', async () => {
+    await app.addManyClips(150)
+    await app.open()
+    const { page } = app
+    const shown = () => page.locator('main').getByRole('listitem').count()
+    await clip('Clip 1').first().waitFor()
+    expect(await shown()).toBe(60)
+
+    // Even the ones that aren't there yet are selected.
+    await page.getByRole('button', { name: 'Select', exact: true }).click()
+    await page.getByRole('button', { name: 'Select all' }).click()
+    await page.getByRole('heading', { name: '150 selected' }).waitFor()
+    await page.keyboard.press('Escape')
+
+    const last = clip('Clip 150')
+    await page.locator('main').hover()
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 2000)
+        return last.count()
+      })
+      .toBe(1)
+    expect(await shown()).toBe(150)
+
+    // Everything is still at the same place after watching a clip.
+    await last.click()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await expect.poll(() => last.isVisible()).toBe(true)
+    expect(await shown()).toBe(150)
+  })
+
   it('shows the videos of one game', async () => {
     const createdAt = Date.now()
     await app.addVideos([

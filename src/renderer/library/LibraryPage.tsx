@@ -14,6 +14,7 @@ import { useGameFilter } from './GameFilter.tsx'
 import styles from './LibraryPage.module.css'
 import { RecordingRow } from './RecordingRow.tsx'
 import { LiveRow, SavingRow } from './UnfinishedRow.tsx'
+import { useGrowingList } from './useGrowingList.tsx'
 import { useSelection } from './useSelection.ts'
 import { deleteVideos, nameOf } from './VideoActions.tsx'
 
@@ -36,6 +37,7 @@ export function LibraryPage({ view, onOpen, onNavigate }: LibraryPageProps) {
     ...unfinished,
     ...state.videos.filter(isShown),
   ])
+  const [shown, end] = useGrowingList(all)
   const videos = all.filter((video) => !video.unfinished)
   const [isChoosing, setIsChoosing] = useState(false)
   const hasGames = GAME_IDS.some((id) => state.settings.games[id])
@@ -103,7 +105,7 @@ export function LibraryPage({ view, onOpen, onNavigate }: LibraryPageProps) {
       {isChoosing && (
         <ChooseFolders videos={chosen} onClose={() => setIsChoosing(false)} onSave={stop} />
       )}
-      {groupByDay(all).map(([day, ofDay]) => (
+      {groupByDay(shown).map(([day, ofDay]) => (
         <section key={day} className={styles.day}>
           <h3>{day}</h3>
           <ul className={kind === 'recordings' ? styles.rows : styles.grid}>
@@ -124,6 +126,7 @@ export function LibraryPage({ view, onOpen, onNavigate }: LibraryPageProps) {
           </ul>
         </section>
       ))}
+      {end}
       {all.length === 0 && (
         <div className={styles.empty}>
           <h2>{folder ? 'Nothing in here yet' : `No ${kind} yet`}</h2>
