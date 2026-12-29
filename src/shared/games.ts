@@ -8,6 +8,7 @@ export const GAME_IDS = [
   'overwatch',
   'siege',
   'fortnite',
+  'deadlock',
   'league',
   'tft',
   'rocketleague',
@@ -149,6 +150,20 @@ export const GAMES: Record<GameId, Game> = {
     overlayCorner: 'top left',
     notice:
       "LitePulse isn't endorsed by or affiliated with Epic Games. Fortnite is a trademark of Epic Games, Inc.",
+  },
+  deadlock: {
+    name: 'Deadlock',
+    process: 'deadlock.exe',
+    starter: 'game/bin/win64/deadlock.exe',
+    steamId: 1422450,
+    isBeta: true,
+    detects: ['kill', 'death', 'assist'],
+    finds: 'kills, deaths and assists',
+    counts: { Kills: ['kill'], Deaths: ['death'] },
+    hasHeadshots: false,
+    overlayCorner: 'top left',
+    notice:
+      "LitePulse isn't endorsed by or affiliated with Valve. Deadlock is a trademark of Valve Corporation.",
   },
   league: {
     name: 'League of Legends',

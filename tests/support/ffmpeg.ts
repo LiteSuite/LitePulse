@@ -2,11 +2,13 @@ import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import type { Ffmpeg } from '../../src/main/ffmpeg/ffmpeg.ts'
 import { ffmpegPath } from '../../src/main/ffmpeg/path.ts'
+import deadlock from '../../src/main/games/deadlock/index.ts'
 import type { RgbImage, View } from '../../src/main/games/detector.ts'
 import fortnite from '../../src/main/games/fortnite/index.ts'
 import tarkov from '../../src/main/games/tarkov/index.ts'
 import tft from '../../src/main/games/tft/index.ts'
 import valorant from '../../src/main/games/valorant/index.ts'
+import { type DeadlockPage, drawDeadlock } from './deadlock.ts'
 import { drawFeed, type FeedRow } from './feed.ts'
 import { drawFortnite, type FortnitePage } from './fortnite.ts'
 import { drawPlayerList, type ListScene } from './playerList.ts'
@@ -68,6 +70,19 @@ export function makeFortnite(
     return drawFortnite(scene, time)
   }
   return makeVideo(file, seconds, 720, fortnite.view, draw)
+}
+
+/** The same for a match of Deadlock. */
+export function makeDeadlock(
+  file: string,
+  seconds: number,
+  scenes: Array<DeadlockPage & { from: number }>,
+): Promise<void> {
+  const draw = (time: number) => {
+    const scene = scenes.findLast(({ from }) => time >= from) ?? scenes[0]
+    return drawDeadlock(scene, time)
+  }
+  return makeVideo(file, seconds, 720, deadlock.view, draw)
 }
 
 /** How many pictures of the part that a detector looks at there are in a second. */

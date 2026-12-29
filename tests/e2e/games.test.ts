@@ -19,6 +19,7 @@ const AIMLABS = ['Aimlabs Beta', 'Finds the start and end of each task', 'Downlo
 const COUNTER_STRIKE = ['Counter-Strike 2 Beta', FINDS, 'Download']
 const TARKOV = ['Escape from Tarkov Beta', 'Finds kills and deaths', 'Download']
 const MINECRAFT = ['Minecraft Beta', 'Finds achievements and deaths', 'Download']
+const DEADLOCK = ['Deadlock Beta', FINDS, 'Download']
 const FORTNITE = ['Fortnite Beta', 'Finds kills and deaths', 'Download']
 const OVERWATCH = ['Overwatch Beta', FINDS, 'Download']
 const ROCKET_LEAGUE = ['Rocket League Beta', 'Finds goals, saves and assists', 'Download']
@@ -63,6 +64,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
         'All games',
         ...AIMLABS,
         ...COUNTER_STRIKE,
+        ...DEADLOCK,
         ...TARKOV,
         ...FORTNITE,
         ...LEAGUE,
@@ -96,6 +98,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       'More games',
       ...AIMLABS,
       ...COUNTER_STRIKE,
+      ...DEADLOCK,
       ...TARKOV,
       ...FORTNITE,
       ...LEAGUE,
@@ -145,6 +148,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
         'More games',
         ...AIMLABS,
         ...COUNTER_STRIKE,
+        ...DEADLOCK,
         ...TARKOV,
         ...FORTNITE,
         ...MINECRAFT,
@@ -168,6 +172,7 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
       'More games',
       ...AIMLABS,
       ...COUNTER_STRIKE,
+      ...DEADLOCK,
       ...TARKOV,
       ...FORTNITE,
       ...MINECRAFT,

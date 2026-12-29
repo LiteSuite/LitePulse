@@ -7,7 +7,7 @@ import { DEFAULT_GAME_SETTINGS } from '../../src/shared/settings.ts'
 import { AimlabsHistory } from '../support/aimlabsHistory.ts'
 import { CounterStrike } from '../support/counterStrike.ts'
 import { Discord, discordAddress } from '../support/discord.ts'
-import { hasFfmpeg, makeFortnite, makeMatch, makeRounds } from '../support/ffmpeg.ts'
+import { hasFfmpeg, makeDeadlock, makeFortnite, makeMatch, makeRounds } from '../support/ffmpeg.ts'
 import { LeagueServer, PLAYER } from '../support/leagueServer.ts'
 import { MinecraftLog } from '../support/minecraftLog.ts'
 import { PATIENCE } from '../support/patience.ts'
@@ -286,6 +286,28 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     await closeGame()
     await app.page.getByRole('button', { name: 'Recordings' }).click()
     await app.page.getByRole('img', { name: '2 kills, 1 death' }).waitFor()
+  })
+
+  it('counts kills in Deadlock', async () => {
+    const video = join(app.folder, 'deadlock.mp4')
+    await makeDeadlock(video, 40, [
+      { from: 0 },
+      { from: 5, badges: [{ kind: 'kill', souls: 801 }] },
+      { from: 9 },
+      { from: 12, badges: [{ kind: 'assist', souls: 140 }] },
+      { from: 16, returnsIn: 24 },
+    ])
+    await app.open()
+    await openGame('deadlock', video)
+    await recorder()
+      .getByText(/Kills\s*1/)
+      .waitFor({ timeout: 60_000 * PATIENCE })
+    await recorder()
+      .getByText(/Deaths\s*1/)
+      .waitFor({ timeout: 60_000 * PATIENCE })
+    await closeGame()
+    await app.page.getByRole('button', { name: 'Recordings' }).click()
+    await app.page.getByRole('img', { name: '1 kill, 1 death' }).waitFor()
   })
 
   it('counts rounds in Teamfight Tactics, and clips the end of the match', async () => {

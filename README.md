@@ -33,6 +33,7 @@ LitePulse doesn't change anything about how your game plays. There's no account,
 | Overwatch (beta)          | Kills, deaths and assists                   |
 | Rainbow Six Siege (beta)  | Kills, deaths and assists                   |
 | Fortnite (beta)           | Kills and deaths                            |
+| Deadlock (beta)           | Kills, deaths and assists                   |
 | League of Legends (beta)  | Kills, deaths and assists                   |
 | Teamfight Tactics (beta)  | Won and lost rounds, and how the match ends |
 | Rocket League (beta)      | Goals, saves and assists                    |
@@ -63,7 +64,7 @@ LitePulse is open source, under the [MIT license](LICENSE). It comes with [FFmpe
 
 LitePulse isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
-LitePulse isn't endorsed by or affiliated with Valve. Counter-Strike is a trademark of Valve Corporation.
+LitePulse isn't endorsed by or affiliated with Valve. Counter-Strike and Deadlock are trademarks of Valve Corporation.
 
 LitePulse isn't endorsed by or affiliated with Battlestate Games. Escape from Tarkov is a trademark of its owner.
 

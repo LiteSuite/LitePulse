@@ -38,6 +38,7 @@ describe('GamePacks', () => {
         overwatch: files[1],
         siege: files[1],
         fortnite: files[1],
+        deadlock: files[1],
         league: files[1],
         tft: files[1],
         rocketleague: files[1],
