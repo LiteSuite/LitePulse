@@ -19,7 +19,12 @@ import icon from '../../resources/icon.png?asset'
 import type { ApiHandlers, AppState, HotkeyName, Messages, SavingVideo } from '../shared/api.ts'
 import { GAME_IDS, GAMES, type GameId, nameOf } from '../shared/games.ts'
 import type { Video } from '../shared/library.ts'
-import { DEFAULT_GAME_SETTINGS, type Settings, settingsSchema } from '../shared/settings.ts'
+import {
+  DEFAULT_GAME_SETTINGS,
+  type Settings,
+  settingsSchema,
+  showsOverlay,
+} from '../shared/settings.ts'
 import type { SoundInput, SoundProblem } from '../shared/status.ts'
 import { storageRules } from '../shared/storage.ts'
 import { DiscordStatus } from './discord.ts'
@@ -552,7 +557,7 @@ export class LitePulse {
     this.clipAskedAt = Date.now()
     const clip = isRepeated ? undefined : this.service.clipNow()
     if (!clip) return
-    const { playSounds, showOverlay } = this.settings.get()
+    const { playSounds } = this.settings.get()
     const seconds = Math.ceil(clip.seconds)
     this.send('clipped', seconds)
     try {
@@ -562,7 +567,7 @@ export class LitePulse {
       log("Couldn't play the sound for a clip.", error)
     }
     // The window shows it too, and nobody needs to see it twice.
-    if (!showOverlay || this.window?.isFocused()) return
+    if (this.window?.isFocused()) return
     const title = `Clipped the last ${seconds} seconds`
     this.showOverlay(clip.game, clip.window, { kind: 'done', title })
   }
@@ -575,7 +580,7 @@ export class LitePulse {
     const { isOnDesktop, status, recordedWindow } = this.service
     if (isOnDesktop) this.service.stopRecording()
     else this.service.recordDesktop()
-    if (!recordedWindow || !this.settings.get().showOverlay || this.window?.isFocused()) return
+    if (!recordedWindow || this.window?.isFocused()) return
     const game = 'game' in status ? status.game : undefined
     this.showOverlay(
       game,
@@ -586,11 +591,15 @@ export class LitePulse {
     )
   }
 
+  /** Leaves it out if any game that is open shouldn't have it, even if that isn't recorded. */
   private showOverlay(
     game: GameId | undefined,
     { screen }: GameWindow,
     message: OverlayMessage,
   ): void {
+    const { showOverlay, games } = this.settings.get()
+    const open = GAME_IDS.filter((id) => id === game || this.service.isOpen(id))
+    if (!showOverlay || !open.every((id) => showsOverlay(id, games[id]))) return
     openOverlay(screen, game ? GAMES[game].overlayCorner : 'bottom right', message)
   }
 
@@ -764,9 +773,9 @@ export class LitePulse {
 
   /** Tells the player on top of everything else what is being recorded. */
   private greet(game: GameId | undefined, window: GameWindow): void {
-    const { showOverlay, clipHotkey, desktopHotkey } = this.settings.get()
+    const { clipHotkey, desktopHotkey } = this.settings.get()
     // Whoever has just clicked the button for the desktop sees it in the window.
-    if (!showOverlay || (!game && this.window?.isFocused())) return
+    if (!game && this.window?.isFocused()) return
     const isTaken = this.takenHotkeys.includes(game ? 'clip' : 'desktop')
     this.showOverlay(game, window, {
       kind: 'recording',

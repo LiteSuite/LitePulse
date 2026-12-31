@@ -33,6 +33,12 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     writeFile(app.gameFile, `${video}\n${game}`)
   const closeGame = () => rm(app.gameFile)
   const recorder = () => app.page.getByRole('region', { name: 'Recorder' })
+  /** What the app believes about its window. There is no overlay while the player is in it. */
+  const setFocus = (isFocused: boolean) =>
+    app.evaluate(({ BrowserWindow }, isFocused) => {
+      const [window] = BrowserWindow.getAllWindows().filter((window) => window.isFocusable())
+      window.isFocused = () => isFocused
+    }, isFocused)
   const kinds = (events: Array<{ kind: string }>) => events.map((event) => event.kind)
 
   it('starts with the game, counts and clips along, and stops with the game', async () => {
@@ -459,12 +465,32 @@ describe.skipIf(!hasFfmpeg)('recording a game', () => {
     expect(videos.every(({ game }) => game === undefined)).toBe(true)
   })
 
+  it('leaves the overlay out of games that may not allow it', async () => {
+    const overlays = () =>
+      app.evaluate(
+        ({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows().filter((window) => !window.isFocusable()).length,
+      )
+    await app.open()
+    await setFocus(false)
+    await openGame('tarkov')
+    await recorder().getByRole('button', { name: 'Clip last 30s' }).click()
+    await recorder()
+      .getByRole('button', { name: /^Clipped/ })
+      .waitFor()
+    expect(await overlays()).toBe(0)
+
+    // It is up to the player.
+    const { games } = (await app.state()).settings
+    await app.page.evaluate((games) => window.litepulse.call('updateSettings', { games }), {
+      ...games,
+      tarkov: { ...DEFAULT_GAME_SETTINGS.tarkov, showOverlay: true },
+    })
+    await recorder().getByRole('button', { name: 'Clip last 30s' }).click()
+    await app.waitForOverlay('done')
+  })
+
   it('shows at once that it clips, on top of the game or in its window', async () => {
-    const setFocus = (isFocused: boolean) =>
-      app.evaluate(({ BrowserWindow }, isFocused) => {
-        const [window] = BrowserWindow.getAllWindows().filter((window) => window.isFocusable())
-        window.isFocused = () => isFocused
-      }, isFocused)
     await app.open()
     await setFocus(false)
     await openGame()

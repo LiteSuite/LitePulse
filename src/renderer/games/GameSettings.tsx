@@ -1,7 +1,11 @@
 import { ArrowLeft } from 'lucide-react'
 import { planClips, SWITCHES } from '../../shared/clips.ts'
 import { GAMES, type GameId } from '../../shared/games.ts'
-import type { AutoClipRules, GameSettings as Settings } from '../../shared/settings.ts'
+import {
+  type AutoClipRules,
+  type GameSettings as Settings,
+  showsOverlay,
+} from '../../shared/settings.ts'
 import { confirm } from '../components/confirm.tsx'
 import { GameIcon } from '../components/GameIcon.tsx'
 import { count } from '../format.ts'
@@ -20,7 +24,7 @@ export function GameSettings({ game, settings, onClose }: GameSettingsProps) {
   const { settings: all, hasWideScreen } = useAppState()
   const { games } = all
   const update = useUpdateSettings()
-  const { name, detects, hint, hasHeadshots, notice } = GAMES[game]
+  const { name, detects, hint, hasHeadshots, isOverlayUnclear, notice } = GAMES[game]
   const rules = settings.autoClip
   const events = EVENTS.filter(({ rule }) => SWITCHES[rule].some((kind) => detects.includes(kind)))
   const set = (changes: Partial<Settings>) =>
@@ -72,6 +76,18 @@ export function GameSettings({ game, settings, onClose }: GameSettingsProps) {
           value={settings.pauseWhenIdle}
           onChange={(pauseWhenIdle) => set({ pauseWhenIdle })}
         />
+        {all.showOverlay && (
+          <SwitchRow
+            title="In-game overlay"
+            hint={
+              isOverlayUnclear
+                ? `Off by default, because it's unclear whether ${name} allows overlays`
+                : 'Shows briefly when recording starts and when you clip'
+            }
+            value={showsOverlay(game, settings)}
+            onChange={(showOverlay) => set({ showOverlay })}
+          />
+        )}
         {hasWideScreen && (
           <SwitchRow
             title="Remove black bars"

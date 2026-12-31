@@ -53,6 +53,11 @@ export interface Game {
   streaks?: string[]
   /** Where the overlay goes. Riot doesn't want the maps in its games to be covered. */
   overlayCorner: 'top left' | 'bottom right'
+  /**
+   * Set if its anti-cheat is strict, and its maker doesn't say whether other programs may show
+   * something on top of the game. The overlay is off then, until the player turns it on.
+   */
+  isOverlayUnclear?: true
   /** What the maker of the game wants its players to read. */
   notice: string
 }
@@ -102,6 +107,7 @@ export const GAMES: Record<GameId, Game> = {
     counts: { Kills: ['kill'], Deaths: ['death'] },
     hasHeadshots: false,
     overlayCorner: 'bottom right',
+    isOverlayUnclear: true,
     notice:
       "LitePulse isn't endorsed by or affiliated with Battlestate Games. Escape from Tarkov is a trademark of its owner.",
   },
@@ -117,6 +123,7 @@ export const GAMES: Record<GameId, Game> = {
     counts: { Kills: ['kill'], Deaths: ['death'] },
     hasHeadshots: false,
     overlayCorner: 'bottom right',
+    isOverlayUnclear: true,
     notice:
       "LitePulse isn't endorsed by or affiliated with Blizzard Entertainment. Overwatch is a trademark of Blizzard Entertainment, Inc.",
   },
@@ -134,6 +141,7 @@ export const GAMES: Record<GameId, Game> = {
     counts: { Kills: ['kill'], Deaths: ['death'] },
     hasHeadshots: false,
     overlayCorner: 'bottom right',
+    isOverlayUnclear: true,
     notice:
       "LitePulse isn't endorsed by or affiliated with Ubisoft. Tom Clancy's Rainbow Six Siege is a trademark of Ubisoft Entertainment.",
   },
@@ -148,6 +156,7 @@ export const GAMES: Record<GameId, Game> = {
     counts: { Kills: ['kill'], Deaths: ['death'] },
     hasHeadshots: false,
     overlayCorner: 'top left',
+    isOverlayUnclear: true,
     notice:
       "LitePulse isn't endorsed by or affiliated with Epic Games. Fortnite is a trademark of Epic Games, Inc.",
   },

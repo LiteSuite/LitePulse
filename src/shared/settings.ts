@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { GameId } from './games.ts'
+import { GAMES, type GameId } from './games.ts'
 
 const autoClipSchema = z.object({
   enabled: z.boolean().default(true),
@@ -35,6 +35,8 @@ const gameSchema = z.object({
   pauseWhenIdle: z.boolean().default(true),
   /** Leaves out what is left and right of a 16:9 picture in the middle of a wider screen. */
   cropSides: z.boolean().default(true),
+  /** Left out until the player decides, see `showsOverlay`. */
+  showOverlay: z.boolean().optional(),
   autoClip: autoClipSchema.prefault({}),
 })
 
@@ -115,6 +117,11 @@ export type Settings = z.infer<typeof settingsSchema>
 export type Color = Settings['color']
 export type AutoClipRules = z.infer<typeof autoClipSchema>
 export type GameSettings = z.infer<typeof gameSchema>
+
+/** Whether the overlay may be on top of a game, if it isn't turned off for all of them. */
+export function showsOverlay(game: GameId, settings: GameSettings | undefined): boolean {
+  return settings?.showOverlay ?? !GAMES[game].isOverlayUnclear
+}
 
 /** What each game starts with once the player has downloaded it. */
 export const DEFAULT_GAME_SETTINGS: Record<GameId, GameSettings> = {

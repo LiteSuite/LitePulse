@@ -1,6 +1,7 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { DEFAULT_GAME_SETTINGS } from '../../src/shared/settings.ts'
 import { hasFfmpeg } from '../support/ffmpeg.ts'
 import { UpdateServer } from '../support/updateServer.ts'
 import { TestApp } from './testApp.ts'
@@ -230,6 +231,23 @@ describe.skipIf(!hasFfmpeg)('the games', () => {
     await expect
       .poll(async () => (await app.state()).settings.games.valorant?.cropSides)
       .toBe(false)
+  })
+
+  it('only have the overlay from the start if their makers are fine with it', async () => {
+    const { valorant, tarkov } = DEFAULT_GAME_SETTINGS
+    app = await TestApp.create({ games: { valorant, tarkov } })
+    await app.open()
+    await openGames()
+    const { page } = app
+    const overlay = page.getByRole('checkbox', { name: 'In-game overlay' })
+    await page.getByRole('button', { name: /^VALORANT/ }).click()
+    await expect.poll(() => overlay.isChecked()).toBe(true)
+    await page.getByRole('button', { name: 'Back to all games' }).click()
+    await page.getByRole('button', { name: /^Escape from Tarkov/ }).click()
+    await expect.poll(() => overlay.isChecked()).toBe(false)
+    await page.getByText("it's unclear whether Escape from Tarkov allows overlays").waitFor()
+    await overlay.check()
+    await expect.poll(async () => (await app.savedSettings()).games?.tarkov?.showOverlay).toBe(true)
   })
 
   it('can be removed, but their videos stay', async () => {

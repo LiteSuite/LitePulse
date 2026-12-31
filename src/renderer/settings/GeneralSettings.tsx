@@ -28,7 +28,7 @@ export function GeneralSettings() {
       <SwitchRow
         title="In-game overlay"
         keywords="notification popup message"
-        hint="Shows briefly when recording starts and when you clip"
+        hint="Shows briefly when recording starts and when you clip. Each game also has its own switch."
         value={settings.showOverlay}
         onChange={(showOverlay) => update({ showOverlay })}
       />
