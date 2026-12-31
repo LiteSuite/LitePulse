@@ -336,7 +336,8 @@ it.skipIf(!process.env.CI)('hears from Counter-Strike 2, wherever Steam has put 
     const recorder = app.page.getByRole('region', { name: 'Recorder' })
     await recorder.getByText('Waiting for Counter-Strike 2').waitFor()
     const config = join(configs, 'gamestate_integration_litepulse.cfg')
-    await expect.poll(() => existsSync(config)).toBe(true)
+    // The file is there for a moment before there is something in it.
+    await expect.poll(() => readFile(config, 'utf8').catch(() => '')).toMatch(/"uri".*\}\s*$/s)
 
     const match = await CounterStrike.start(config)
     const playAndStop = async () => {
