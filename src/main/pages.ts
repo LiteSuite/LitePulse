@@ -13,6 +13,7 @@ const SHADES: Record<'light' | 'dark', Record<Color, { page: string; text: strin
     peach: { page: '#fefaf7', text: '#331d0f' },
     rose: { page: '#fff9fb', text: '#351924' },
     graphite: { page: '#fbfbfb', text: '#232326' },
+    mono: { page: '#ffffff', text: '#0a0a0a' },
   },
   dark: {
     lavender: { page: '#15121e', text: '#edeaf5' },
@@ -21,6 +22,7 @@ const SHADES: Record<'light' | 'dark', Record<Color, { page: string; text: strin
     peach: { page: '#1c120b', text: '#f3eae4' },
     rose: { page: '#1d1014', text: '#f5e8eb' },
     graphite: { page: '#141415', text: '#ececed' },
+    mono: { page: '#000000', text: '#fafafa' },
   },
 }
 const TITLE_BAR_HEIGHT = 40

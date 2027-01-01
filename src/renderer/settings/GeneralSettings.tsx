@@ -70,7 +70,7 @@ export function GeneralSettings() {
       </Row>
       <Row
         title="Color"
-        keywords={`colour theme accent appearance look purple blue green orange pink gray grey ${COLORS.join(' ')}`}
+        keywords={`colour theme accent appearance look purple blue green orange pink gray grey black white ${COLORS.join(' ')}`}
       >
         <ColorField value={settings.color} onChange={(color) => update({ color })} />
       </Row>

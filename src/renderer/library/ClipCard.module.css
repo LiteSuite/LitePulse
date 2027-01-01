@@ -43,7 +43,7 @@
 }
 
 .star > button[aria-pressed="true"] {
-  color: var(--brand);
+  color: var(--star);
 }
 
 .card :is(.star, .menu) > button:hover {

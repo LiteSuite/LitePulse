@@ -58,7 +58,7 @@ const perGame = <Value extends z.ZodType>(value: Value) =>
   })
 
 /** What the window can be colored with, see `app.css`. */
-export const COLORS = ['lavender', 'sky', 'mint', 'peach', 'rose', 'graphite'] as const
+export const COLORS = ['lavender', 'sky', 'mint', 'peach', 'rose', 'graphite', 'mono'] as const
 
 export const settingsSchema = z.object({
   /** Where recordings and clips are kept. Empty until the app picks the Videos folder. */

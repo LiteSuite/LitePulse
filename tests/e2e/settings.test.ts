@@ -241,7 +241,7 @@ describe.skipIf(!hasFfmpeg)('the settings', () => {
     await openPage('General')
     for (const theme of ['Light', 'Dark']) {
       await app.page.getByRole('combobox', { name: 'Theme' }).selectOption({ label: theme })
-      for (const name of ['Sky', 'Mint', 'Peach', 'Rose', 'Graphite', 'Lavender']) {
+      for (const name of ['Sky', 'Mint', 'Peach', 'Rose', 'Graphite', 'Mono', 'Lavender']) {
         await app.page.getByRole('radio', { name }).click()
         await expect
           .poll(async () => {
@@ -251,7 +251,7 @@ describe.skipIf(!hasFfmpeg)('the settings', () => {
           .toBeTruthy()
       }
     }
-    expect(seen.size).toBe(12)
+    expect(seen.size).toBe(14)
 
     await app.page.getByRole('radio', { name: 'Mint' }).click()
     await expect.poll(async () => (await app.savedSettings()).color).toBe('mint')
