@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>LitePulse</title>
   <rect x="2" y="2" width="60" height="60" rx="15" fill="#8a6cf0" />
-  <g fill="none" stroke="#fff" stroke-width="6.19">
-    <path d="M13.13 17.56L13.13 39.73Q13.13 43.34 16.74 43.34L28.6 43.34" opacity="0.5" />
-    <path d="M32.31 20.66L47.26 20.66Q50.87 20.66 50.87 24.27L50.87 29.94Q50.87 33.55 47.26 33.55L35.4 33.55M35.4 27.15L35.4 46.44" />
+  <g fill="#fff" opacity="0.5">
+    <rect x="8.562" y="25.438" width="6" height="13.125" rx="1.875" />
+    <rect x="18.781" y="18.875" width="6" height="26.25" rx="1.875" />
+    <rect x="39.219" y="18.875" width="6" height="26.25" rx="1.875" />
+    <rect x="49.438" y="25.438" width="6" height="13.125" rx="1.875" />
   </g>
+  <rect x="29" y="12.312" width="6" height="39.375" rx="1.875" fill="#fff" />
 </svg>

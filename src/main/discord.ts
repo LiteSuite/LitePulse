@@ -4,7 +4,8 @@ import { GAMES, type GameId } from '../shared/games.ts'
 
 /** LitePulse's own ID at Discord. It isn't a secret. */
 const APP_ID = '1586906968986226721'
-const LOGO = 'https://litepulse.litesuite.fyi/icon.png'
+/** Discord keeps a picture for as long as its address stays the same, so each logo gets a new one. */
+const LOGO = 'https://litepulse.litesuite.fyi/icon.png?2'
 
 /** Discord can be opened after the game. In milliseconds. */
 const RETRY = 20_000
