@@ -1,8 +1,8 @@
 /*
   Every color in the app is a shade of lavender. The other colors to choose from are the same
   shades, turned to another place on the color wheel, and more or less vivid. That way, texts
-  are as easy to read in all of them. The pages have so little color that turning it isn't
-  reliable, so they are written out, the same as in `pages.ts`.
+  are as easy to read in all of them. The pages and their texts have so little color that
+  turning it isn't reliable, so they are written out, the same as in `pages.ts`.
 */
 @function --themed(--color) {
   result: oklch(from var(--color) l calc(c * var(--vivid)) calc(h + var(--turn)));
@@ -12,36 +12,42 @@
   --turn: 0;
   --vivid: 1;
   --page: light-dark(#fbfaff, #15121e);
+  --text: light-dark(#241e39, #edeaf5);
 }
 
 [data-color="sky"] {
   --turn: -52;
   --vivid: 0.9;
   --page: light-dark(#f8fbff, #0b151d);
+  --text: light-dark(#0c2637, #e5edf5);
 }
 
 [data-color="mint"] {
   --turn: -132;
   --vivid: 0.75;
   --page: light-dark(#f8fcfa, #0c1712);
+  --text: light-dark(#11291d, #e5efea);
 }
 
 [data-color="peach"] {
   --turn: 118;
   --vivid: 0.85;
   --page: light-dark(#fefaf7, #1c120b);
+  --text: light-dark(#331d0f, #f3eae4);
 }
 
 [data-color="rose"] {
   --turn: 62;
   --vivid: 0.95;
   --page: light-dark(#fff9fb, #1d1014);
+  --text: light-dark(#351924, #f5e8eb);
 }
 
 [data-color="graphite"] {
   --turn: 0;
   --vivid: 0.12;
   --page: light-dark(#fbfbfb, #141415);
+  --text: light-dark(#232326, #ececed);
 }
 
 /* Also for the buttons that choose a color, which have their own. */
@@ -57,7 +63,6 @@
   /* Buttons, and whatever the mouse is on. See-through, so that it works on every color. */
   --tint: --themed(light-dark(#7a5bd81a, #c3b0fa1f));
   --tint-strong: --themed(light-dark(#7a5bd82e, #c3b0fa33));
-  --text: --themed(light-dark(#241e39, #edeaf5));
   --muted: --themed(light-dark(#635b7f, #a79fbd));
   /* The logo, and the most important button on a page. */
   --brand: --themed(#b9a3f5);
