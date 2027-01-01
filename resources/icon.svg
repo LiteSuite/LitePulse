@@ -1,22 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>LitePulse</title>
-  <linearGradient id="tile" x2="0.6" y2="1">
-    <stop stop-color="#cdbcff" />
-    <stop offset="1" stop-color="#8d70ea" />
-  </linearGradient>
-  <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="9" x2="36">
-    <stop stop-color="#fff" stop-opacity="0.15" />
-    <stop offset="1" stop-color="#fff" />
-  </linearGradient>
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#tile)" />
-  <path
-    d="M9.5 35.8h5.1q3.2 0 4.3-3l4.9-13.6q1.2-3.3 2.2 0l8.2 27.2q1 3.4 2.2.1l3.4-9.3q1.2-3.3 4.7-3.3h5.3"
-    fill="none"
-    stroke="url(#line)"
-    stroke-width="4.8"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <circle cx="49.8" cy="33.9" r="10" fill="#fff" opacity="0.25" />
-  <circle cx="49.8" cy="33.9" r="5.3" fill="#fff" />
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#8a6cf0" />
+  <g fill="none" stroke="#fff" stroke-width="4.92">
+    <path d="M13.49 18.22L13.49 39.38Q13.49 43.32 17.43 43.32L28.75 43.32" opacity="0.5" />
+    <path d="M32.3 20.68L46.57 20.68Q50.51 20.68 50.51 24.62L50.51 29.54Q50.51 33.48 46.57 33.48L34.76 33.48M34.76 25.85L34.76 45.78" />
+  </g>
 </svg>

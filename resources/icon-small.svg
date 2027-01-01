@@ -1,21 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>LitePulse</title>
-  <linearGradient id="tile" x2="0.6" y2="1">
-    <stop stop-color="#b7a1fa" />
-    <stop offset="1" stop-color="#7d5fe0" />
-  </linearGradient>
-  <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="4" x2="28">
-    <stop stop-color="#fff" stop-opacity="0.4" />
-    <stop offset="1" stop-color="#fff" />
-  </linearGradient>
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#tile)" />
-  <path
-    d="M10 36h8l7-20 10.5 32 5.5-14h8"
-    fill="none"
-    stroke="url(#line)"
-    stroke-width="7"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <circle cx="50" cy="34" r="7.5" fill="#fff" />
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#8a6cf0" />
+  <g fill="none" stroke="#fff" stroke-width="6.19">
+    <path d="M13.13 17.56L13.13 39.73Q13.13 43.34 16.74 43.34L28.6 43.34" opacity="0.5" />
+    <path d="M32.31 20.66L47.26 20.66Q50.87 20.66 50.87 24.27L50.87 29.94Q50.87 33.55 47.26 33.55L35.4 33.55M35.4 27.15L35.4 46.44" />
+  </g>
 </svg>
