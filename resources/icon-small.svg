@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>LitePulse</title>
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="#754fcc" />
-  <g fill="#fff" opacity="0.5">
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#b9a3f5" />
+  <g fill="#fff" opacity="0.65">
     <rect x="8.562" y="25.438" width="6" height="13.125" rx="1.875" />
     <rect x="18.781" y="18.875" width="6" height="26.25" rx="1.875" />
     <rect x="39.219" y="18.875" width="6" height="26.25" rx="1.875" />
