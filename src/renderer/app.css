@@ -1,7 +1,8 @@
 /*
   Every color in the app is a shade of lavender. The other colors to choose from are the same
   shades, turned to another place on the color wheel, and more or less vivid. That way, texts
-  are as easy to read in all of them.
+  are as easy to read in all of them. The pages have so little color that turning it isn't
+  reliable, so they are written out, the same as in `pages.ts`.
 */
 @function --themed(--color) {
   result: oklch(from var(--color) l calc(c * var(--vivid)) calc(h + var(--turn)));
@@ -10,37 +11,42 @@
 [data-color="lavender"] {
   --turn: 0;
   --vivid: 1;
+  --page: light-dark(#fbfaff, #15121e);
 }
 
 [data-color="sky"] {
   --turn: -52;
   --vivid: 0.9;
+  --page: light-dark(#f8fbff, #0b151d);
 }
 
 [data-color="mint"] {
   --turn: -132;
   --vivid: 0.75;
+  --page: light-dark(#f8fcfa, #0c1712);
 }
 
 [data-color="peach"] {
   --turn: 118;
   --vivid: 0.85;
+  --page: light-dark(#fefaf7, #1c120b);
 }
 
 [data-color="rose"] {
   --turn: 62;
   --vivid: 0.95;
+  --page: light-dark(#fff9fb, #1d1014);
 }
 
 [data-color="graphite"] {
   --turn: 0;
   --vivid: 0.12;
+  --page: light-dark(#fbfbfb, #141415);
 }
 
 /* Also for the buttons that choose a color, which have their own. */
 [data-color] {
   /* The first color is for the light theme, the second for the dark one. */
-  --page: --themed(light-dark(#fbfaff, #15121e));
   /* The bar at the side. */
   --side: --themed(light-dark(#f2edfe, #1b1727));
   /* Cards, dialogs and menus. */
@@ -59,8 +65,15 @@
   /* A star on top of a picture, which is dark there in both themes. */
   --star: --themed(#b9a3f5);
   /* The player's own kills, stars, and whatever is switched on. */
-  --accent: --themed(light-dark(#7a5bd8, #c3b0fa));
+  --accent: --themed(light-dark(#754fcc, #b9a3f5));
   --on-accent: --themed(light-dark(#ffffff, #22193c));
+  /* Behind videos, and behind text on top of them. */
+  --screen: #0d0a15;
+}
+
+/* A lavender this dark would turn brown. */
+[data-color="peach"] {
+  --accent: light-dark(#c2410c, --themed(#b9a3f5));
 }
 
 /* Black and white. A shade of lavender is never quite that, so this one has its own. */
@@ -81,6 +94,7 @@
   --star: #ffffff;
   --accent: light-dark(#0a0a0a, #fafafa);
   --on-accent: light-dark(#ffffff, #0a0a0a);
+  --screen: #000000;
 }
 
 :root {
@@ -90,8 +104,6 @@
 
   /* Recording, and what can't be undone. */
   --alarm: light-dark(#c4243a, #f77176);
-  /* Behind videos, and behind text on top of them. */
-  --screen: #0d0a15;
   --shade: light-dark(#28204140, #05030aa6);
   --shadow: light-dark(#2820411f, #00000080);
 
