@@ -42,10 +42,6 @@
   color: #ffffff;
 }
 
-.star > button[aria-pressed="true"] {
-  color: var(--star);
-}
-
 .card :is(.star, .menu) > button:hover {
   background: var(--screen);
 }

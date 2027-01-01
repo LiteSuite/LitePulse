@@ -29,7 +29,7 @@
 
 /* The line around it looks like the timeline, and only shows on top of another icon. */
 .mark svg {
-  --around: color-mix(in srgb, var(--brand) 35%, var(--page));
+  --around: color-mix(in srgb, var(--accent) 35%, var(--page));
   stroke-width: 2.4;
   filter: drop-shadow(1px 0 var(--around)) drop-shadow(-1px 0 var(--around))
     drop-shadow(0 1px var(--around)) drop-shadow(0 -1px var(--around));

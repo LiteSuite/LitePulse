@@ -2,32 +2,15 @@ import { release } from 'node:os'
 import { join } from 'node:path'
 import { BrowserWindow, nativeTheme, type Point, screen, shell } from 'electron'
 import type { Game } from '../shared/games.ts'
-import type { Color } from '../shared/settings.ts'
 
 /** The same as `--page` and `--text` in `app.css`, for the parts that Windows draws. */
-const SHADES: Record<'light' | 'dark', Record<Color, { page: string; text: string }>> = {
-  light: {
-    lavender: { page: '#fbfaff', text: '#241e39' },
-    sky: { page: '#f8fbff', text: '#0c2637' },
-    mint: { page: '#f8fcfa', text: '#11291d' },
-    peach: { page: '#fefaf7', text: '#331d0f' },
-    rose: { page: '#fff9fb', text: '#351924' },
-    graphite: { page: '#fbfbfb', text: '#232326' },
-    mono: { page: '#ffffff', text: '#0a0a0a' },
-  },
-  dark: {
-    lavender: { page: '#15121e', text: '#edeaf5' },
-    sky: { page: '#0b151d', text: '#e5edf5' },
-    mint: { page: '#0c1712', text: '#e5efea' },
-    peach: { page: '#1c120b', text: '#f3eae4' },
-    rose: { page: '#1d1014', text: '#f5e8eb' },
-    graphite: { page: '#141415', text: '#ececed' },
-    mono: { page: '#000000', text: '#fafafa' },
-  },
+const COLORS = {
+  light: { page: '#ffffff', text: '#0a0a0a' },
+  dark: { page: '#000000', text: '#fafafa' },
 }
 const TITLE_BAR_HEIGHT = 40
 
-export function openMainWindow(icon: string, color: Color): BrowserWindow {
+export function openMainWindow(icon: string): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -40,15 +23,15 @@ export function openMainWindow(icon: string, color: Color): BrowserWindow {
     titleBarOverlay: { height: TITLE_BAR_HEIGHT },
     webPreferences: { preload: preload('ui') },
   })
-  paintWindow(window, color)
+  paintWindow(window)
   window.once('ready-to-show', () => window.show())
   loadPage(window, 'index')
   return window
 }
 
-/** Gives the window the color that the player chose, in the current theme. */
-export function paintWindow(window: BrowserWindow, color: Color): void {
-  const { page, text } = SHADES[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'][color]
+/** Gives the window the colors of the current theme. */
+export function paintWindow(window: BrowserWindow): void {
+  const { page, text } = COLORS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light']
   window.setBackgroundColor(page)
   window.setTitleBarOverlay({ color: page, symbolColor: text, height: TITLE_BAR_HEIGHT })
 }

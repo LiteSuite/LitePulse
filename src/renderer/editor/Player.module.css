@@ -31,7 +31,7 @@
   align-items: center;
   gap: 4px;
   padding: 44px 10px 8px;
-  background: linear-gradient(transparent, #0d0a15b3);
+  background: linear-gradient(transparent, #000000b3);
   color: #ffffff;
   font-weight: 500;
   /* A click between the controls counts for the video. */

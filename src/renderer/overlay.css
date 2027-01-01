@@ -18,8 +18,8 @@ main {
   height: 100vh;
   padding: 0 22px 0 16px;
   border-radius: 18px;
-  background: #15121ef2;
-  color: #edeaf5;
+  background: #0a0a0af2;
+  color: #fafafa;
   font:
     400 14px / 1.4 "Figtree Variable",
     system-ui,
@@ -44,12 +44,12 @@ main[data-message="recording"] svg {
 }
 
 rect {
-  fill: #b9a3f5;
+  fill: #fafafa;
 }
 
 path {
   fill: none;
-  stroke: #22193c;
+  stroke: #0a0a0a;
   stroke-width: 3.2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -62,11 +62,11 @@ strong {
 
 p {
   margin: 0;
-  color: #a79fbd;
+  color: #a6a6a6;
 }
 
 kbd {
-  color: #c3b0fa;
+  color: #fafafa;
   font: inherit;
   font-weight: 600;
 }

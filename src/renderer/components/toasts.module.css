@@ -38,8 +38,10 @@
   padding: 0;
   border: 0;
   background: none;
-  color: --themed(light-dark(#c3b0fa, #6a48cf));
+  color: inherit;
   font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   white-space: nowrap;
   cursor: pointer;
 }

@@ -192,7 +192,7 @@ export class LitePulse {
     const { readIcon } = this.installedGames
     serveMedia({ library: () => this.library, readIcon, readAppIcon })
     this.handleCalls()
-    nativeTheme.on('updated', () => this.paint())
+    nativeTheme.on('updated', () => this.window && paintWindow(this.window))
     this.applySettings()
     this.service.start()
     void this.updatePacks()
@@ -231,7 +231,7 @@ export class LitePulse {
     }
     void this.followWindows()
     void this.update()
-    this.window = openMainWindow(icon, this.settings.get().color)
+    this.window = openMainWindow(icon)
     // The player may come back from the settings of Windows.
     this.window.on('focus', () => {
       if (this.soundProblems.microphone && !this.service.isBusy) this.tryMicrophone()
@@ -387,14 +387,9 @@ export class LitePulse {
     )
   }
 
-  private paint(): void {
-    if (this.window) paintWindow(this.window, this.settings.get().color)
-  }
-
   private applySettings(): void {
     const { clipHotkey, desktopHotkey, theme } = this.settings.get()
     nativeTheme.themeSource = theme
-    this.paint()
     globalShortcut.unregisterAll()
     const isTaken = (hotkey: string, press: () => void) => {
       try {

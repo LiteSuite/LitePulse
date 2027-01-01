@@ -207,58 +207,21 @@ describe.skipIf(!hasFfmpeg)('the settings', () => {
     const isDark = () => app.page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)
     const background = () =>
       app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor())
-    const page = () => app.page.evaluate(() => getComputedStyle(document.documentElement).color)
+    const page = () =>
+      app.page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
 
     expect(await isDark()).toBe(false)
-    const light = { background: await background(), text: await page() }
+    // Windows draws a part of the window itself, which has to look the same as the page.
+    expect([await background(), await page()]).toEqual(['#FFFFFF', 'rgb(255, 255, 255)'])
     await openPage('General')
     await app.page.getByRole('combobox', { name: 'Theme' }).selectOption({ label: 'Dark' })
     await expect.poll(isDark).toBe(true)
-    expect(await background()).not.toBe(light.background)
-    expect(await page()).not.toBe(light.text)
+    await expect.poll(background).toBe('#000000')
+    expect(await page()).toBe('rgb(0, 0, 0)')
 
     await app.close()
     await app.open()
     expect(await isDark()).toBe(true)
-  })
-
-  it('gives the window another color, in both themes', async () => {
-    // Windows draws a part of the window itself, which has to look the same as the page.
-    const colors = async () => ({
-      window: await app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase(),
-      ),
-      page: await app.page.evaluate(() => {
-        const canvas = document.createElement('canvas').getContext('2d')
-        if (!canvas) throw new Error('There is no canvas.')
-        canvas.fillStyle = getComputedStyle(document.documentElement).backgroundColor
-        canvas.fillRect(0, 0, 1, 1)
-        const [red, green, blue] = canvas.getImageData(0, 0, 1, 1).data
-        return `#${[red, green, blue].map((it) => it.toString(16).padStart(2, '0')).join('')}`
-      }),
-    })
-    const seen = new Set<string>()
-    await openPage('General')
-    for (const theme of ['Light', 'Dark']) {
-      await app.page.getByRole('combobox', { name: 'Theme' }).selectOption({ label: theme })
-      for (const name of ['Sky', 'Mint', 'Peach', 'Rose', 'Graphite', 'Mono', 'Lavender']) {
-        await app.page.getByRole('radio', { name }).click()
-        await expect
-          .poll(async () => {
-            const { window, page } = await colors()
-            return window === page && !seen.has(page) && seen.add(page)
-          })
-          .toBeTruthy()
-      }
-    }
-    expect(seen.size).toBe(14)
-
-    await app.page.getByRole('radio', { name: 'Mint' }).click()
-    await expect.poll(async () => (await app.savedSettings()).color).toBe('mint')
-    const { page } = await colors()
-    await app.close()
-    await app.open()
-    expect(await colors()).toEqual({ window: page, page })
   })
 
   it('are saved before the app closes, even when the disk is slow', async () => {

@@ -10,7 +10,7 @@
   position: absolute;
   inset-block: 0;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--brand) 24%, transparent);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .edge {
@@ -21,7 +21,7 @@
   /* Leaves something to see of a part that is only a few pixels wide. */
   width: min(10px, 30%);
   border-radius: 10px 0 0 10px;
-  background: var(--brand);
+  background: var(--accent);
   cursor: ew-resize;
 }
 
@@ -37,6 +37,6 @@
   position: absolute;
   inset: 32% 4px;
   border-radius: 1px;
-  background: var(--on-brand);
+  background: var(--on-accent);
   opacity: 0.55;
 }

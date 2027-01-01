@@ -1,7 +1,5 @@
-import { COLORS } from '../../shared/settings.ts'
 import { Select } from '../components/Select.tsx'
 import { call, useAppState, useUpdateSettings } from '../state.tsx'
-import { ColorField } from './ColorField.tsx'
 import { Group, Row, SwitchRow } from './fields.tsx'
 
 export function GeneralSettings() {
@@ -67,12 +65,6 @@ export function GeneralSettings() {
           ]}
           onChange={(theme) => update({ theme })}
         />
-      </Row>
-      <Row
-        title="Color"
-        keywords={`colour theme accent appearance look purple blue green orange pink gray grey black white ${COLORS.join(' ')}`}
-      >
-        <ColorField value={settings.color} onChange={(color) => update({ color })} />
       </Row>
       <Row
         title="Log"
